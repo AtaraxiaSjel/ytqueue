@@ -1,0 +1,40 @@
+# Go build output
+/ytqueue
+/ytqueue.exe
+*.test
+*.out
+coverage.*
+*.prof
+
+# SQLite databases and journals
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Web extension build artifacts
+/dist/
+/web-ext-artifacts/
+
+# Nix build symlinks and direnv state
+/result
+/result-*
+.direnv/
+
+# Local secrets and environment overrides
+.env
+.env.*
+!.env.example
+
+# Logs, editor and OS files
+*.log
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
