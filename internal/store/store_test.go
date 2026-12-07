@@ -14,7 +14,7 @@ type execer interface {
 	Exec(query string, args ...any) (sql.Result, error)
 }
 
-func insertPending(db execer, queueID, videoID string, position int64) error {
+func seedPending(db execer, queueID, videoID string, position int64) error {
 	_, err := db.Exec(`
 INSERT INTO queue_items (queue_id, video_id, title, thumbnail_url, state, position, added_at)
 VALUES (?, ?, 'Title', 'https://i.ytimg.com/vi/' || ? || '/hqdefault.jpg', 'pending', ?, 1700000000)`,
@@ -38,7 +38,7 @@ func TestOpenStoreCreatesSchema(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenStore: %v", err)
 	}
-	if err := insertPending(s.db, "sender", testVideoID, 1); err != nil {
+	if err := seedPending(s.db, "sender", testVideoID, 1); err != nil {
 		t.Fatalf("seed insert: %v", err)
 	}
 	if err := s.Close(); err != nil {
@@ -146,7 +146,7 @@ func TestBeginTakesImmediateLock(t *testing.T) {
 		t.Fatalf("Begin: %v", err)
 	}
 	defer tx.Rollback()
-	if err := insertPending(tx, "sender", testVideoID, 1); err != nil {
+	if err := seedPending(tx, "sender", testVideoID, 1); err != nil {
 		t.Fatalf("insert in tx: %v", err)
 	}
 
@@ -185,7 +185,7 @@ func TestSecondWriterWaitsNotFails(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Begin: %v", err)
 	}
-	if err := insertPending(tx, "sender", testVideoID, 1); err != nil {
+	if err := seedPending(tx, "sender", testVideoID, 1); err != nil {
 		t.Fatalf("insert in tx: %v", err)
 	}
 
