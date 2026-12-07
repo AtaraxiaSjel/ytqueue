@@ -73,6 +73,10 @@ func (s *Service) Snapshot(ctx context.Context, queueID string) (Snapshot, error
 	return s.buildSnapshot(ctx, queueID)
 }
 
+func (s *Service) Ping(ctx context.Context) error {
+	return s.st.Ping(ctx)
+}
+
 func (s *Service) Queues(ctx context.Context) ([]QueueSummary, error) {
 	counts, err := s.st.Counts(ctx, s.queueIDs)
 	if err != nil {

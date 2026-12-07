@@ -506,3 +506,20 @@ func TestSnapshotCountsBothQueues(t *testing.T) {
 		t.Fatal("snapshot slices must be non-nil")
 	}
 }
+
+func TestPing(t *testing.T) {
+	st, err := store.OpenStore(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatalf("OpenStore: %v", err)
+	}
+	svc := NewService(st, NewBroker(), []config.Queue{{ID: "sender", Label: "Sender"}}, 20, nil)
+	if err := svc.Ping(context.Background()); err != nil {
+		t.Fatalf("Ping: %v", err)
+	}
+	if err := st.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if err := svc.Ping(context.Background()); err == nil {
+		t.Fatal("Ping succeeded after the store was closed")
+	}
+}

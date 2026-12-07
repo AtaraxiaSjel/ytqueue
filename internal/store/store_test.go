@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"path/filepath"
 	"strings"
@@ -262,5 +263,21 @@ func TestOpenStoreRejectsNewerVersion(t *testing.T) {
 	defer db.Close()
 	if v := userVersion(db, t); v != 2 {
 		t.Fatalf("user_version changed to %d after refusal, want untouched 2", v)
+	}
+}
+
+func TestPing(t *testing.T) {
+	s, err := OpenStore(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatalf("OpenStore: %v", err)
+	}
+	if err := s.Ping(context.Background()); err != nil {
+		t.Fatalf("Ping: %v", err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if err := s.Ping(context.Background()); err == nil {
+		t.Fatal("Ping succeeded after Close")
 	}
 }
