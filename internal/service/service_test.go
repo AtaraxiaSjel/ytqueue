@@ -433,6 +433,43 @@ func TestSubscribeUnknownQueue(t *testing.T) {
 	knownUnsubscribe()
 }
 
+func TestQueues(t *testing.T) {
+	svc, st, _ := newTestService(t, oembedClient("unused", ""))
+	ctx := context.Background()
+
+	seed := func(queueID, videoID string) store.Item {
+		t.Helper()
+		item, duplicate, reactivated, err := st.Add(ctx, store.ItemInput{
+			QueueID:      queueID,
+			VideoID:      videoID,
+			Title:        videoID,
+			ThumbnailURL: "https://i.ytimg.com/vi/" + videoID + "/hqdefault.jpg",
+		})
+		if err != nil || duplicate || reactivated {
+			t.Fatalf("seed %s: item %+v duplicate %v reactivated %v err %v", videoID, item, duplicate, reactivated, err)
+		}
+		return item
+	}
+	watched := seed("sender", "aaaaaaaaaaa")
+	seed("sender", "bbbbbbbbbbb")
+	seed("viewer", "ccccccccccc")
+	if _, err := st.MarkWatched(ctx, "sender", watched.ID, "ended"); err != nil {
+		t.Fatalf("MarkWatched: %v", err)
+	}
+
+	queues, err := svc.Queues(ctx)
+	if err != nil {
+		t.Fatalf("Queues: %v", err)
+	}
+	want := []QueueSummary{
+		{ID: "sender", Label: "Sender", Pending: 1, Recent: 1},
+		{ID: "viewer", Label: "Viewer", Pending: 1, Recent: 0},
+	}
+	if !reflect.DeepEqual(queues, want) {
+		t.Fatalf("Queues = %+v, want %+v", queues, want)
+	}
+}
+
 func TestSnapshotCountsBothQueues(t *testing.T) {
 	svc, _, _ := newTestService(t, oembedClient("Counted", "Author"))
 	ctx := context.Background()

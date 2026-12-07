@@ -73,6 +73,25 @@ func (s *Service) Snapshot(ctx context.Context, queueID string) (Snapshot, error
 	return s.buildSnapshot(ctx, queueID)
 }
 
+func (s *Service) Queues(ctx context.Context) ([]QueueSummary, error) {
+	counts, err := s.st.Counts(ctx, s.queueIDs)
+	if err != nil {
+		return nil, fmt.Errorf("read queue counts: %w", err)
+	}
+
+	summaries := make([]QueueSummary, 0, len(s.queues))
+	for _, q := range s.queues {
+		c := counts[q.ID]
+		summaries = append(summaries, QueueSummary{
+			ID:      q.ID,
+			Label:   q.Label,
+			Pending: c.Pending,
+			Recent:  c.Recent,
+		})
+	}
+	return summaries, nil
+}
+
 func (s *Service) Add(ctx context.Context, queueID, rawURL string) (AddResult, Snapshot, error) {
 	if err := s.requireQueue(queueID); err != nil {
 		return AddResult{}, Snapshot{}, err
