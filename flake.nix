@@ -10,11 +10,49 @@
         "x86_64-linux"
         "aarch64-linux"
       ];
-      forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f (import nixpkgs { inherit system; }));
+
+      forAllSystems =
+        f:
+        nixpkgs.lib.genAttrs systems (
+          system:
+          f {
+            inherit system;
+            pkgs = nixpkgs.legacyPackages.${system};
+          }
+        );
     in
     {
-      packages = forAllSystems (pkgs: {
-        default = pkgs.callPackage ./nix/package.nix { };
-      });
+      packages = forAllSystems (
+        { pkgs, ... }: {
+          default = pkgs.callPackage ./nix/package.nix { };
+        }
+      );
+
+      devShells = forAllSystems (
+        { pkgs, ... }: {
+          default = pkgs.mkShell {
+            packages = with pkgs; [
+              go
+              gopls
+              sqlite
+              web-ext
+              zip
+              curl
+              jq
+              gcc
+            ];
+          };
+        }
+      );
+
+      formatter = forAllSystems ({ pkgs, ... }: pkgs.nixfmt);
+
+      checks = forAllSystems (
+        { system, ... }: {
+          default = self.packages.${system}.default;
+        }
+      );
+
+      nixosModules.default = import ./nix/module.nix { inherit self; };
     };
 }
