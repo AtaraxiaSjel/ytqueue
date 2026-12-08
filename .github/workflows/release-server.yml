@@ -1,0 +1,118 @@
+name: Release server
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-server-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Resolve version
+        id: version
+        run: |
+          set -euo pipefail
+          package_version="$(sed -n 's/^[[:space:]]*version = "\(.*\)";/\1/p' nix/package.nix)"
+          if [[ "${GITHUB_EVENT_NAME}" == "push" ]]; then
+            [[ "${GITHUB_REF_NAME}" == v* ]] || { echo "tag must start with v" >&2; exit 1; }
+            version="${GITHUB_REF_NAME#v}"
+            [[ "${version}" == "${package_version}" ]] || {
+              echo "tag ${GITHUB_REF_NAME} does not match nix/package.nix version ${package_version}" >&2
+              exit 1
+            }
+          else
+            version="${package_version}"
+          fi
+          [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "invalid version: ${version}" >&2
+            exit 1
+          }
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Extract release notes
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          .github/scripts/changelog-section.sh Server "${VERSION}" | sed -e '/./,$!d' > release-notes.md
+          test -s release-notes.md
+
+      - name: Test
+        run: |
+          set -euo pipefail
+          nix develop -c go test ./...
+          nix develop -c go vet ./...
+
+      - name: Build linux binaries
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          for arch in amd64 arm64; do
+            stage="dist/ytqueue_${VERSION}_linux_${arch}"
+            mkdir -p "${stage}"
+            nix develop -c env CGO_ENABLED=0 GOOS=linux GOARCH="${arch}" \
+              go build -trimpath -buildvcs=false \
+              -ldflags "-s -w -X main.version=${VERSION}" \
+              -o "${stage}/ytqueue" ./cmd/ytqueue
+            cp README.md LICENSE "${stage}/"
+            tar -C dist -czf "dist/ytqueue_${VERSION}_linux_${arch}.tar.gz" "ytqueue_${VERSION}_linux_${arch}"
+            rm -rf "${stage}"
+          done
+          (cd dist && sha256sum -- *.tar.gz > SHA256SUMS)
+
+      - name: Smoke test version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          tar -xOf "dist/ytqueue_${VERSION}_linux_amd64.tar.gz" \
+            "ytqueue_${VERSION}_linux_amd64/ytqueue" > /tmp/ytqueue-release
+          chmod +x /tmp/ytqueue-release
+          /tmp/ytqueue-release --version | grep -F "ytqueue ${VERSION}"
+          for arch in amd64 arm64; do
+            tar -tzf "dist/ytqueue_${VERSION}_linux_${arch}.tar.gz" > /dev/null
+          done
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ytqueue-${{ steps.version.outputs.version }}
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Publish GitHub release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          test -s release-notes.md
+          gh release create "${GITHUB_REF_NAME}" \
+            dist/*.tar.gz dist/SHA256SUMS \
+            --title "ytqueue ${VERSION}" \
+            --notes-file release-notes.md \
+            --verify-tag

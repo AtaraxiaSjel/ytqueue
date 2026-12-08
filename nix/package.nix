@@ -27,7 +27,7 @@ buildGoModule rec {
   # whole module graph instead.
   checkPhase = ''
     runHook preCheck
-    go test -vet=off ./...
+    go test ./...
     runHook postCheck
   '';
 

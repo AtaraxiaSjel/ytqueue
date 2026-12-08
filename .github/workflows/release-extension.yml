@@ -1,0 +1,130 @@
+name: Release extension
+
+on:
+  push:
+    tags:
+      - "ext-v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-extension-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: release
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Resolve version
+        id: version
+        run: |
+          set -euo pipefail
+          version="$(jq -r .version extension/manifest.json)"
+          [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "invalid manifest version: ${version}" >&2
+            exit 1
+          }
+          if [[ "${GITHUB_EVENT_NAME}" == "push" ]]; then
+            [[ "${GITHUB_REF_NAME}" == "ext-v${version}" ]] || {
+              echo "tag ${GITHUB_REF_NAME} does not match extension/manifest.json version ${version}" >&2
+              exit 1
+            }
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Extract release notes
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          .github/scripts/changelog-section.sh Extension "${VERSION}" | sed -e '/./,$!d' > release-notes.md
+          test -s release-notes.md
+
+      - name: Lint extension
+        run: nix develop -c web-ext lint --source-dir extension --warnings-as-errors
+
+      - name: Build unsigned package
+        run: nix develop -c web-ext build --source-dir extension --artifacts-dir dist --overwrite-dest
+
+      - name: Upload unsigned package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ytqueue-extension-${{ steps.version.outputs.version }}-unsigned
+          path: dist/*.zip
+          if-no-files-found: error
+
+      - name: Sign extension
+        if: github.event_name == 'push'
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.WEB_EXT_API_KEY }}
+          WEB_EXT_API_SECRET: ${{ secrets.WEB_EXT_API_SECRET }}
+        run: |
+          set -euo pipefail
+          nix develop -c web-ext sign \
+            --channel unlisted \
+            --source-dir extension \
+            --artifacts-dir dist
+          ls -l dist
+
+      - name: Normalize signed package name
+        if: github.event_name == 'push'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          xpi="$(find dist -maxdepth 1 -type f -name '*.xpi' -print -quit)"
+          [[ -n "${xpi}" ]] || { echo "no signed XPI in dist" >&2; exit 1; }
+          mv "${xpi}" "dist/ytqueue-firefox-${VERSION}.xpi"
+
+      - name: Upload signed package
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ytqueue-extension-${{ steps.version.outputs.version }}-signed
+          path: dist/*.xpi
+          if-no-files-found: error
+
+      - name: Checksums
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd dist
+          shopt -s nullglob
+          if [[ "${GITHUB_EVENT_NAME}" == "push" ]]; then
+            files=(*.xpi)
+          else
+            files=(*.zip)
+          fi
+          ((${#files[@]})) || { echo "no release artifacts in dist" >&2; exit 1; }
+          sha256sum "${files[@]}" > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Publish GitHub release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          test -s release-notes.md
+          gh release create "${GITHUB_REF_NAME}" \
+            dist/*.xpi dist/SHA256SUMS \
+            --title "YouTube Queue extension ${VERSION}" \
+            --notes-file release-notes.md \
+            --verify-tag

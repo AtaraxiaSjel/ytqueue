@@ -1,0 +1,30 @@
+# Changelog
+
+Notable user-visible changes. The server and the extension are versioned
+independently; each release ships one component unless stated otherwise.
+
+## Server
+
+### [Unreleased]
+
+### [0.1.0] - 2026-12-09
+
+#### Added
+
+- Self-hosted queue server with SQLite (WAL) storage, SSE live updates, and an
+  embedded web UI.
+- Queue history with play, defer, skip, return, and forget actions.
+- ru/en web interface catalogs.
+- Nix flake, static build, and NixOS module.
+
+## Extension
+
+### [Unreleased]
+
+### [0.1.0] - 2026-12-09
+
+#### Added
+
+- Firefox MV3 extension with page, link, and thumbnail context menus, a
+  popup, and an options page.
+- Queue selection, extension token support, and ru/en interface catalogs.

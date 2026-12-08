@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Nix flake check
+        run: nix flake check
+
+      - name: Formatting
+        run: nix fmt -- --ci
+
+      - name: Go tests
+        run: nix develop -c go test ./...
+
+      - name: Go vet
+        run: nix develop -c go vet ./...
+
+      - name: Static build
+        run: nix develop -c env CGO_ENABLED=0 go build ./cmd/ytqueue
+
+      - name: Extension lint
+        run: nix develop -c web-ext lint --source-dir extension --warnings-as-errors
+
+      - name: Workflow lint
+        run: nix develop -c actionlint

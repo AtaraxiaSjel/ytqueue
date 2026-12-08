@@ -35,6 +35,7 @@
               go
               gopls
               sqlite
+              actionlint
               web-ext
               zip
               curl
@@ -45,7 +46,7 @@
         }
       );
 
-      formatter = forAllSystems ({ pkgs, ... }: pkgs.nixfmt);
+      formatter = forAllSystems ({ pkgs, ... }: pkgs.nixfmt-tree);
 
       checks = forAllSystems (
         { system, ... }: {
