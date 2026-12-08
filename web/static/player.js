@@ -362,18 +362,6 @@ function handlePlayerError(event) {
 
 function selectItem(item) {
   select(item);
-  syncCurrentHighlight();
-}
-
-function syncCurrentHighlight() {
-  const selectedId =
-    state.selected !== null && Number.isInteger(state.selected.id)
-      ? String(state.selected.id)
-      : null;
-
-  for (const row of queueList.querySelectorAll(".queue-item[data-item-id]")) {
-    row.classList.toggle("queue-item--current", row.dataset.itemId === selectedId);
-  }
 }
 
 function clearActionError() {
@@ -526,7 +514,7 @@ onSnapshot((snapshot) => {
 
   if (state.selected !== null) {
     // Rows are rebuilt on every snapshot; re-apply the current-item mark.
-    syncCurrentHighlight();
+    select(state.selected);
     return;
   }
 

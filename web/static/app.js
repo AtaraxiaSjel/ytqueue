@@ -1,14 +1,16 @@
 // Queue page: snapshot state, JSON API access, live updates, and rendering.
 
+const I18N = window.I18N;
+
 const QUEUE_PATH = /^\/q\/([^/]+)\/?$/;
 const NAV_REFRESH_MS = 15_000;
 const POLL_INTERVAL_MS = 10_000;
 const MAX_CONSECUTIVE_SSE_ERRORS = 2;
 
-const CONNECTION_LABELS = {
-  pending: "подключение",
-  online: "на связи",
-  offline: "нет соединения",
+const CONNECTION_KEYS = {
+  pending: "app.connection.pending",
+  online: "app.connection.online",
+  offline: "app.connection.offline",
 };
 
 const dom = {
@@ -114,19 +116,27 @@ export function onSnapshot(listener) {
 export function select(item) {
   state.selected = item ?? null;
   if (!state.selected) {
-    dom.nowTitle.textContent = "Ничего не выбрано";
-    dom.nowAuthor.textContent = "Выберите видео из очереди";
+    dom.nowTitle.textContent = I18N.t("item.nothing_selected");
+    dom.nowAuthor.textContent = I18N.t("item.select_from_queue");
     delete dom.playerArea.dataset.short;
-    return;
+  } else {
+    dom.nowTitle.textContent =
+      typeof state.selected.title === "string" ? state.selected.title : "";
+    dom.nowAuthor.textContent =
+      typeof state.selected.author === "string" ? state.selected.author : "";
+
+    if (state.selected.isShort) dom.playerArea.dataset.short = "true";
+    else delete dom.playerArea.dataset.short;
   }
 
-  dom.nowTitle.textContent =
-    typeof state.selected.title === "string" ? state.selected.title : "";
-  dom.nowAuthor.textContent =
-    typeof state.selected.author === "string" ? state.selected.author : "";
+  const selectedId =
+    state.selected !== null && Number.isInteger(state.selected.id)
+      ? String(state.selected.id)
+      : null;
 
-  if (state.selected.isShort) dom.playerArea.dataset.short = "true";
-  else delete dom.playerArea.dataset.short;
+  for (const row of dom.queueList.querySelectorAll(".queue-item[data-item-id]")) {
+    row.classList.toggle("queue-item--current", row.dataset.itemId === selectedId);
+  }
 }
 
 function queueApiPath(queueId) {
@@ -168,7 +178,8 @@ function enterExpiredSession() {
 function setConnection(value) {
   state.connection = value;
   dom.indicator.dataset.state = value;
-  dom.indicator.textContent = CONNECTION_LABELS[value] ?? "";
+  const key = CONNECTION_KEYS[value];
+  dom.indicator.textContent = key ? I18N.t(key) : "";
 }
 
 function showConnBanner() {
@@ -458,8 +469,8 @@ function renderPendingItems(list, itemsValue, empty) {
         thumb,
         body,
         rowActions(
-          rowActionButton("В конец", "defer"),
-          rowActionButton("Пропустить", "skip"),
+          rowActionButton(I18N.t("item.defer"), "defer"),
+          rowActionButton(I18N.t("item.skip"), "skip"),
         ),
       );
     } else {
@@ -475,7 +486,10 @@ function renderRecentItems(list, itemsValue, empty) {
 
     const reason = document.createElement("small");
     reason.className = "queue-item-reason";
-    reason.textContent = item.watchedReason === "skipped" ? "Пропущено" : "Просмотрено";
+    reason.textContent =
+      item.watchedReason === "skipped"
+        ? I18N.t("item.reason_skipped")
+        : I18N.t("item.reason_watched");
     body.append(reason);
 
     if (identified) {
@@ -483,8 +497,8 @@ function renderRecentItems(list, itemsValue, empty) {
         thumb,
         body,
         rowActions(
-          rowActionButton("Вернуть", "return"),
-          rowActionButton("Забыть", "forget"),
+          rowActionButton(I18N.t("item.return"), "return"),
+          rowActionButton(I18N.t("item.forget"), "forget"),
         ),
       );
     } else {
@@ -502,43 +516,68 @@ function showQueueNotFound() {
   stopPolling();
   closeEvents();
   state.snapshot = null;
-  document.title = "Очередь не найдена";
+  renderNotFoundCopy();
 
   renderNav([]);
   dom.addForm.hidden = true;
   dom.queueList.replaceChildren();
-  dom.queueEmpty.textContent = "Очередь не найдена";
   dom.queueEmpty.hidden = false;
   dom.recentList.replaceChildren();
   dom.recentEmpty.hidden = true;
   const recentSection = dom.recentEmpty.closest("section");
   if (recentSection) recentSection.hidden = true;
-  dom.nowTitle.textContent = "Очередь не найдена";
-  dom.nowAuthor.textContent = "Такой очереди нет или её удалили";
 
   hideConnBanner();
   dom.bannerAuth.hidden = true;
   setConnection("offline");
 }
 
+function renderNotFoundCopy() {
+  document.title = I18N.t("queue.not_found");
+  dom.queueEmpty.textContent = I18N.t("queue.not_found");
+  dom.nowTitle.textContent = I18N.t("queue.not_found");
+  dom.nowAuthor.textContent = I18N.t("queue.not_found_hint");
+}
+
+function renderLanguage() {
+  setConnection(state.connection);
+  dom.addMsg.textContent = "";
+  dom.addMsg.dataset.state = "";
+
+  if (state.notFound) {
+    renderNotFoundCopy();
+    return;
+  }
+
+  if (state.snapshot !== null) {
+    renderNav(state.snapshot.queues);
+    renderPendingItems(dom.queueList, state.snapshot.items, dom.queueEmpty);
+    renderRecentItems(dom.recentList, state.snapshot.recent, dom.recentEmpty);
+  }
+  select(state.selected);
+}
+
 function addSuccessMessage(result) {
   const payload = result ?? {};
-  let message = "Добавлено";
-  if (payload.reactivated) message = "Возвращено из просмотренных";
-  else if (payload.duplicate) message = "Уже в очереди";
-  if (payload.warning !== null && payload.warning !== undefined) {
-    message += " (метаданные недоступны)";
+  const noMeta = payload.warning !== null && payload.warning !== undefined;
+  if (payload.reactivated) {
+    return I18N.t(
+      noMeta ? "queue.add.reactivated_no_meta" : "queue.add.reactivated",
+    );
   }
-  return message;
+  if (payload.duplicate) {
+    return I18N.t(noMeta ? "queue.add.duplicate_no_meta" : "queue.add.duplicate");
+  }
+  return I18N.t(noMeta ? "queue.add.success_no_meta" : "queue.add.success");
 }
 
 function addErrorMessage(error) {
-  if (error.code === "invalid_url") return "Это не ссылка на YouTube";
-  if (error.code === "queue_not_found") return "Очередь не найдена";
+  if (error.code === "invalid_url") return I18N.t("err.invalid_url");
+  if (error.code === "queue_not_found") return I18N.t("err.queue_not_found");
   if (error.status === 415 || error.code === "unsupported_media_type") {
-    return "Неверный тип запроса";
+    return I18N.t("err.unsupported_media_type");
   }
-  return "Не удалось добавить";
+  return I18N.t("err.add_failed");
 }
 
 async function handleAddSubmit(event) {
@@ -569,7 +608,7 @@ async function handleAddSubmit(event) {
   } catch (error) {
     if (error instanceof SessionExpiredError) return;
     dom.addMsg.textContent =
-      error instanceof ApiError ? addErrorMessage(error) : "Нет соединения";
+      error instanceof ApiError ? addErrorMessage(error) : I18N.t("err.network");
     dom.addMsg.dataset.state = "error";
   } finally {
     addInFlight = false;
@@ -610,6 +649,10 @@ function queueIdFromPath() {
 }
 
 function boot() {
+  I18N.apply(document);
+  document.addEventListener("i18n:change", () => {
+    renderLanguage();
+  });
   dom.reloadButton.addEventListener("click", () => window.location.reload());
   dom.addForm.addEventListener("submit", (event) => {
     void handleAddSubmit(event);
