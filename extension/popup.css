@@ -1,0 +1,229 @@
+:root {
+  color-scheme: light;
+
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: Georgia, "Times New Roman", "Noto Serif", ui-serif, serif;
+
+  --bg: #f2f0ed;
+  --surface: #fbfaf8;
+  --surface-2: #e9e5e0;
+  --fg: #1d1a18;
+  --muted: #6c645e;
+  --accent: #c62b2b;
+  --accent-strong: #a81f1f;
+  --accent-fg: #fff7f4;
+  --border: #dcd6cf;
+
+  --header-bg: #1b1817;
+  --header-fg: #f4eee8;
+
+  --ok-bg: #e7f2ea;
+  --ok-fg: #1f5c36;
+  --warn-bg: #f6ead2;
+  --warn-fg: #5a4210;
+  --error-bg: #f8e3e1;
+  --error-fg: #8c1f1f;
+
+  --radius: 10px;
+  --radius-sm: 6px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --bg: #121110;
+    --surface: #1b1918;
+    --surface-2: #24211f;
+    --fg: #f1ebe6;
+    --muted: #a79c94;
+    --accent: #d13b3b;
+    --accent-strong: #f07a7a;
+    --accent-fg: #ffffff;
+    --border: #35302c;
+
+    --header-bg: #0b0a09;
+    --header-fg: #f5efe9;
+
+    --ok-bg: #14281c;
+    --ok-fg: #8fd3a6;
+    --warn-bg: #2b2415;
+    --warn-fg: #e8c98a;
+    --error-bg: #2d1715;
+    --error-fg: #f0a09a;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+}
+
+body {
+  width: 320px;
+  background: var(--bg);
+  color: var(--fg);
+  font: 13px/1.45 var(--font-ui);
+}
+
+.masthead {
+  padding: 12px 14px 10px;
+  background: var(--header-bg);
+  color: var(--header-fg);
+  border-bottom: 2px solid var(--accent);
+}
+
+.wordmark {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.main {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.page-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.page-hint[hidden],
+.status[hidden] {
+  display: none;
+}
+
+.queues {
+  display: grid;
+  gap: 8px;
+}
+
+.queue {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.queue:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--surface-2);
+}
+
+.queue:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.queue:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.queue__label {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.queue__count {
+  min-width: 2.5ch;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.queue:hover:not(:disabled) .queue__count {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.status {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+}
+
+.status[data-state="ok"] {
+  background: var(--ok-bg);
+  color: var(--ok-fg);
+}
+
+.status[data-state="warn"] {
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+}
+
+.status[data-state="error"],
+.status[data-state="auth"] {
+  background: var(--error-bg);
+  color: var(--error-fg);
+}
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.text-link {
+  appearance: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-strong);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.text-link:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+.text-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.text-link:disabled {
+  color: var(--muted);
+  text-decoration: none;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

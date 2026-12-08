@@ -231,7 +231,7 @@ function notifyResult(queueLabel, message) {
     .catch(() => {});
 }
 
-function showFeedback(result, queueId, settings, notify) {
+function showBadge(result) {
   if (result.ok) {
     setBadge("✓", BADGE_OK);
   } else if (result.kind === "auth") {
@@ -239,6 +239,10 @@ function showFeedback(result, queueId, settings, notify) {
   } else {
     setBadge("!", BADGE_ERROR);
   }
+}
+
+function showFeedback(result, queueId, settings, notify) {
+  showBadge(result);
   if (!notify) {
     return;
   }
@@ -265,18 +269,70 @@ async function hasServerPermission(server) {
   }
 }
 
-async function performSend(queueId, url, settings) {
+function resolveServer(settings) {
   if (settings.serverUrl === "") {
-    return failure("config", MESSAGES.config);
+    return { error: failure("config", MESSAGES.config) };
   }
   let server;
   try {
     server = new URL(settings.serverUrl);
   } catch {
-    return failure("config", MESSAGES.badServer);
+    return { error: failure("config", MESSAGES.badServer) };
   }
   if (server.protocol !== "http:" && server.protocol !== "https:") {
-    return failure("config", MESSAGES.badServer);
+    return { error: failure("config", MESSAGES.badServer) };
+  }
+  return { server };
+}
+
+function isAuthResponse(response) {
+  return (
+    response.type === "opaqueredirect" ||
+    response.status === 0 ||
+    response.status === 401 ||
+    response.status === 403
+  );
+}
+
+function requestFailure(error) {
+  const timedOut = Boolean(error) && error.name === "AbortError";
+  return failure("network", timedOut ? MESSAGES.timeout : MESSAGES.network);
+}
+
+function statusFailure(status) {
+  switch (status) {
+    case 404:
+      return failure("queue", MESSAGES.queueNotFound, { status });
+    case 415:
+      return failure("media", MESSAGES.mediaType, { status });
+    case 422:
+      return failure("invalid", MESSAGES.invalidURL, { status });
+    default:
+      if (status >= 500) {
+        return failure("server", MESSAGES.network, { status });
+      }
+      return failure("server", `Сервер отклонил запрос (${status})`, { status });
+  }
+}
+
+function normalizeQueues(value) {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value
+    .filter((queue) => queue && typeof queue.id === "string" && typeof queue.label === "string")
+    .map((queue) => ({
+      id: queue.id,
+      label: queue.label,
+      pending: Number.isInteger(queue.pending) ? queue.pending : 0,
+      recent: Number.isInteger(queue.recent) ? queue.recent : 0
+    }));
+}
+
+async function performSend(queueId, url, settings) {
+  const { server, error } = resolveServer(settings);
+  if (error) {
+    return error;
   }
   if (!(await hasServerPermission(server))) {
     return failure("permission", MESSAGES.permission);
@@ -299,16 +355,10 @@ async function performSend(queueId, url, settings) {
       signal: AbortSignal.timeout(10000)
     });
   } catch (error) {
-    const timedOut = Boolean(error) && error.name === "AbortError";
-    return failure("network", timedOut ? MESSAGES.timeout : MESSAGES.network);
+    return requestFailure(error);
   }
 
-  if (
-    response.type === "opaqueredirect" ||
-    response.status === 0 ||
-    response.status === 401 ||
-    response.status === 403
-  ) {
+  if (isAuthResponse(response)) {
     return failure("auth", MESSAGES.auth, { status: response.status });
   }
 
@@ -332,21 +382,50 @@ async function performSend(queueId, url, settings) {
     };
   }
 
-  switch (response.status) {
-    case 404:
-      return failure("queue", MESSAGES.queueNotFound, { status: 404 });
-    case 415:
-      return failure("media", MESSAGES.mediaType, { status: 415 });
-    case 422:
-      return failure("invalid", MESSAGES.invalidURL, { status: 422 });
-    default:
-      if (response.status >= 500) {
-        return failure("server", MESSAGES.network, { status: response.status });
-      }
-      return failure("server", `Сервер отклонил запрос (${response.status})`, {
-        status: response.status
-      });
+  return statusFailure(response.status);
+}
+
+async function performQueues(settings) {
+  const { server, error } = resolveServer(settings);
+  if (error) {
+    return error;
   }
+  if (!(await hasServerPermission(server))) {
+    return failure("permission", MESSAGES.permission);
+  }
+
+  const headers = {};
+  if (settings.extToken !== "") {
+    headers["X-Ext-Token"] = settings.extToken;
+  }
+
+  let response;
+  try {
+    response = await fetch(`${settings.serverUrl}/api/ext/queues`, {
+      method: "GET",
+      headers,
+      credentials: "omit",
+      redirect: "manual",
+      signal: AbortSignal.timeout(10000)
+    });
+  } catch (error) {
+    return requestFailure(error);
+  }
+
+  if (isAuthResponse(response)) {
+    return failure("auth", MESSAGES.auth, { status: response.status });
+  }
+  if (response.status !== 200) {
+    return statusFailure(response.status);
+  }
+
+  let body;
+  try {
+    body = await response.json();
+  } catch {
+    return failure("server", MESSAGES.badResponse, { status: response.status });
+  }
+  return { ok: true, queues: normalizeQueues(body ? body.queues : null) };
 }
 
 async function sendToQueue(queueId, url, { notify = false } = {}) {
@@ -399,6 +478,15 @@ browser.runtime.onMessage.addListener((message) => {
     const queueId = typeof message.queueId === "string" ? message.queueId : "";
     const url = typeof message.url === "string" ? message.url : "";
     return sendToQueue(queueId, url, { notify: false });
+  }
+  if (message.type === "getQueues") {
+    return loadSettings().then(async (settings) => {
+      const result = await performQueues(settings);
+      if (!result.ok) {
+        showBadge(result);
+      }
+      return result;
+    });
   }
   if (message.type === "clearBadge") {
     return clearBadge().then(() => ({ ok: true }));

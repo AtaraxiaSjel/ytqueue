@@ -2,7 +2,23 @@
 <html lang="ru">
   <head>
     <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
     <title>YouTube Queue</title>
+    <link rel="stylesheet" href="popup.css" />
   </head>
-  <body></body>
+  <body>
+    <header class="masthead">
+      <h1 class="wordmark">YouTube Queue</h1>
+    </header>
+    <main class="main">
+      <p id="page-hint" class="page-hint" hidden></p>
+      <div id="queues" class="queues" role="group" aria-label="Отправить в очередь"></div>
+      <p id="status" class="status" role="status" hidden></p>
+    </main>
+    <footer class="footer">
+      <button id="open-queue" class="text-link" type="button">Открыть очередь</button>
+      <button id="open-options" class="text-link" type="button">Настройки</button>
+    </footer>
+    <script src="popup.js"></script>
+  </body>
 </html>
