@@ -39,6 +39,9 @@
 
   --radius: 10px;
   --radius-sm: 6px;
+  --thumb-width: 64px;
+  --thumb-height: 36px;
+  --thumb-radius: 6px;
   --gutter: clamp(20px, 4vw, 48px);
   --max-width: 1400px;
 
@@ -569,6 +572,89 @@ button {
   color: var(--muted);
   font-size: 14px;
   line-height: 1.45;
+}
+
+/* Queue rows. The 12px bleed lets the hover surface reach the section edges
+   while the thumbnail and title stay aligned with the heading. */
+
+.queue-item {
+  display: grid;
+  grid-template-columns: var(--thumb-width) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  margin-inline: -12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  transition: background-color 150ms ease;
+}
+
+.queue-item:hover {
+  background: var(--surface-2);
+}
+
+.queue-item:hover .queue-item-thumb {
+  border-color: var(--control-border);
+}
+
+.queue-item-thumb {
+  display: block;
+  width: var(--thumb-width);
+  height: var(--thumb-height);
+  border: 1px solid var(--border);
+  border-radius: var(--thumb-radius);
+  background: var(--surface-2);
+  object-fit: cover;
+  transition: border-color 150ms ease;
+}
+
+.queue-item-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.queue-item-title {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.queue-item-author {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Add-form tones. The renderer opts in with data-state="warn" or "error";
+   without it the note stays a plain muted success line. */
+
+#add-msg[data-state="warn"],
+#add-msg[data-state="error"] {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+}
+
+#add-msg[data-state="warn"] {
+  border: 1px solid var(--warn-border);
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+}
+
+#add-msg[data-state="error"] {
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  background: var(--surface-2);
+  color: var(--accent-text);
 }
 
 /* Stack the queue below the player on narrow screens. */
