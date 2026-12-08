@@ -117,23 +117,25 @@ function hideHint() {
 
 function updateHint() {
   if (settings.serverUrl === "") {
-    showHint("Сервер не настроен. Откройте настройки.");
+    showHint(I18N.t("app.server_not_configured"));
     return;
   }
   if (enabledQueueList().length === 0) {
     showHint(
-      settings.queues.length === 0
-        ? "Загрузите очереди в настройках."
-        : "Выберите очереди в настройках."
+      I18N.t(
+        settings.queues.length === 0
+          ? "app.load_queues_hint"
+          : "app.select_queues_hint"
+      )
     );
     return;
   }
   if (!tabURLAvailable) {
-    showHint("Нет доступа к текущей вкладке.");
+    showHint(I18N.t("app.no_active_tab"));
     return;
   }
   if (currentURL === "") {
-    showHint("Откройте видео YouTube, чтобы отправить его в очередь.");
+    showHint(I18N.t("app.open_youtube_hint"));
     return;
   }
   hideHint();
@@ -147,7 +149,10 @@ function renderQueues() {
     button.className = "queue";
     button.dataset.queueId = queue.id;
     button.disabled = !canSend();
-    button.setAttribute("aria-label", `${queue.label}, ${queue.pending} в очереди`);
+    button.setAttribute(
+      "aria-label",
+      I18N.t("queue.pending_aria", { label: queue.label, count: queue.pending })
+    );
 
     const label = document.createElement("span");
     label.className = "queue__label";
@@ -189,7 +194,10 @@ function updateCount(queue) {
   if (count) {
     count.textContent = String(queue.pending);
   }
-  button.setAttribute("aria-label", `${queue.label}, ${queue.pending} в очереди`);
+  button.setAttribute(
+    "aria-label",
+    I18N.t("queue.pending_aria", { label: queue.label, count: queue.pending })
+  );
 }
 
 async function refreshQueues() {
@@ -197,11 +205,11 @@ async function refreshQueues() {
   try {
     result = await browser.runtime.sendMessage({ type: "getQueues" });
   } catch {
-    showStatus("Сервер недоступен", "error");
+    showStatus(I18N.t("err.server_unavailable"), "error");
     return;
   }
   if (!result || typeof result !== "object") {
-    showStatus("Нет ответа от расширения", "error");
+    showStatus(I18N.t("app.no_response"), "error");
     return;
   }
   if (!result.ok) {
@@ -254,10 +262,10 @@ async function sendTo(queueId) {
       url: currentURL
     });
   } catch {
-    result = { ok: false, kind: "network", message: "Сервер недоступен" };
+    result = { ok: false, kind: "network", message: I18N.t("err.server_unavailable") };
   }
   if (!result || typeof result !== "object") {
-    result = { ok: false, kind: "network", message: "Сервер недоступен" };
+    result = { ok: false, kind: "network", message: I18N.t("err.server_unavailable") };
   }
 
   if (result.ok) {
@@ -310,7 +318,7 @@ function bindActions() {
     try {
       await browser.runtime.openOptionsPage();
     } catch {
-      showStatus("Не удалось открыть настройки", "error");
+      showStatus(I18N.t("app.open_settings_failed"), "error");
     }
   });
   els.openQueue.addEventListener("click", async () => {
@@ -321,12 +329,13 @@ function bindActions() {
     try {
       await browser.tabs.create({ url });
     } catch {
-      showStatus("Не удалось открыть очередь", "error");
+      showStatus(I18N.t("app.open_queue_failed"), "error");
     }
   });
 }
 
 async function init() {
+  await I18N.init();
   bindActions();
   void browser.runtime.sendMessage({ type: "clearBadge" }).catch(() => {});
   settings = await loadSettings();
@@ -345,5 +354,5 @@ async function init() {
 }
 
 void init().catch(() => {
-  showHint("Не удалось загрузить настройки.");
+  showHint(I18N.t("app.settings_load_failed"));
 });

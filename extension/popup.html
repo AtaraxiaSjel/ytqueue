@@ -1,10 +1,13 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="color-scheme" content="light dark" />
     <title>YouTube Queue</title>
     <link rel="stylesheet" href="popup.css" />
+    <script src="i18n.js"></script>
+    <script src="locales/ru.js"></script>
+    <script src="locales/en.js"></script>
   </head>
   <body>
     <header class="masthead">
@@ -12,12 +15,12 @@
     </header>
     <main class="main">
       <p id="page-hint" class="page-hint" hidden></p>
-      <div id="queues" class="queues" role="group" aria-label="Отправить в очередь"></div>
+      <div id="queues" class="queues" role="group" data-i18n-label="app.send_to_queue"></div>
       <p id="status" class="status" role="status" hidden></p>
     </main>
     <footer class="footer">
-      <button id="open-queue" class="text-link" type="button">Открыть очередь</button>
-      <button id="open-options" class="text-link" type="button">Настройки</button>
+      <button id="open-queue" class="text-link" type="button" data-i18n="app.open_queue"></button>
+      <button id="open-options" class="text-link" type="button" data-i18n="app.settings"></button>
     </footer>
     <script src="popup.js"></script>
   </body>

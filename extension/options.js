@@ -7,6 +7,7 @@ const els = {
   serverUrl: document.getElementById("server-url"),
   serverError: document.getElementById("server-error"),
   extToken: document.getElementById("ext-token"),
+  uiLang: document.getElementById("ui-lang"),
   loadQueues: document.getElementById("load-queues"),
   queueList: document.getElementById("queue-list"),
   queueEmpty: document.getElementById("queue-empty"),
@@ -16,6 +17,9 @@ const els = {
 };
 
 let savedEnabledIds = [];
+let savedLang = "auto";
+let lastRenderedQueues = [];
+let lastRenderedEmptyKey = "settings.not_loaded";
 let busy = false;
 
 function normalizeQueues(value) {
@@ -127,6 +131,9 @@ function checkedQueueIds() {
 }
 
 function renderQueues(queues, checkedIds, emptyKey) {
+  lastRenderedQueues = queues;
+  lastRenderedEmptyKey = emptyKey;
+
   const checked = new Set(checkedIds);
   const fragment = document.createDocumentFragment();
 
@@ -288,12 +295,39 @@ async function handleSubmit(event) {
   }
 }
 
+async function handleLanguageChange() {
+  const previous = savedLang;
+  const choice =
+    els.uiLang.value === "ru" || els.uiLang.value === "en"
+      ? els.uiLang.value
+      : "auto";
+
+  try {
+    await browser.storage.local.set({ lang: choice });
+  } catch {
+    els.uiLang.value = previous;
+    showStatus(I18N.t("settings.save_failed"), "error");
+    return;
+  }
+
+  savedLang = choice;
+  await I18N.init();
+
+  const checked = checkedQueueIds();
+  renderQueues(lastRenderedQueues, checked, lastRenderedEmptyKey);
+  hideStatus();
+  hideServerError();
+}
+
 function bindEvents() {
   els.form.addEventListener("submit", (event) => {
     void handleSubmit(event);
   });
   els.loadQueues.addEventListener("click", () => {
     void handleLoadQueues();
+  });
+  els.uiLang.addEventListener("change", () => {
+    void handleLanguageChange();
   });
   els.serverUrl.addEventListener("input", () => {
     hideServerError();
@@ -317,7 +351,8 @@ async function init() {
       serverUrl: "",
       extToken: "",
       queues: [],
-      enabledQueues: []
+      enabledQueues: [],
+      lang: "auto"
     });
   } catch {
     renderQueues([], [], "settings.not_loaded");
@@ -332,9 +367,11 @@ async function init() {
   savedEnabledIds = Array.isArray(stored.enabledQueues)
     ? stored.enabledQueues.filter((id) => typeof id === "string")
     : [];
+  savedLang = stored.lang === "ru" || stored.lang === "en" ? stored.lang : "auto";
 
   els.serverUrl.value = serverUrl;
   els.extToken.value = extToken;
+  els.uiLang.value = savedLang;
   renderQueues(queues, savedEnabledIds, "settings.not_loaded");
   updateServiceLink();
 }
