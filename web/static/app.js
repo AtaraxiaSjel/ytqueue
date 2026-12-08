@@ -338,8 +338,8 @@ function applySnapshot(snapshot) {
   }
 
   renderNav(snapshot.queues);
-  renderItems(dom.queueList, snapshot.items, dom.queueEmpty);
-  renderItems(dom.recentList, snapshot.recent, dom.recentEmpty);
+  renderPendingItems(dom.queueList, snapshot.items, dom.queueEmpty);
+  renderRecentItems(dom.recentList, snapshot.recent, dom.recentEmpty);
 
   for (const listener of [...snapshotListeners]) listener(snapshot);
 }
@@ -388,48 +388,110 @@ function formatCount(value) {
   return Number.isInteger(value) && value >= 0 ? String(value) : "0";
 }
 
-function renderItems(list, itemsValue, empty) {
+function itemRowShell(item) {
+  const row = document.createElement("li");
+  row.className = "queue-item";
+  if (Number.isInteger(item.id)) row.dataset.itemId = String(item.id);
+
+  const thumb = document.createElement("img");
+  thumb.className = "queue-item-thumb";
+  thumb.alt = "";
+  thumb.loading = "lazy";
+  thumb.width = 96;
+  thumb.height = 54;
+  if (typeof item.thumbnail === "string" && item.thumbnail !== "") {
+    thumb.src = item.thumbnail;
+  }
+
+  const body = document.createElement("div");
+  body.className = "queue-item-body";
+
+  const title = document.createElement("div");
+  title.className = "queue-item-title";
+  title.textContent = typeof item.title === "string" ? item.title : "";
+  body.append(title);
+
+  if (typeof item.author === "string" && item.author !== "") {
+    const author = document.createElement("small");
+    author.className = "queue-item-author";
+    author.textContent = item.author;
+    body.append(author);
+  }
+
+  return { row, thumb, body, identified: Number.isInteger(item.id) };
+}
+
+function rowActionButton(label, action) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "queue-item-action";
+  button.dataset.action = action;
+  button.textContent = label;
+  return button;
+}
+
+function rowActions(...buttons) {
+  const container = document.createElement("div");
+  container.className = "queue-item-actions";
+  container.append(...buttons);
+  return container;
+}
+
+function replaceRows(list, itemsValue, empty, buildRow) {
   const items = Array.isArray(itemsValue) ? itemsValue : [];
   const fragment = document.createDocumentFragment();
 
   for (const item of items) {
     if (!item) continue;
-
-    const row = document.createElement("li");
-    row.className = "queue-item";
-    if (Number.isInteger(item.id)) row.dataset.itemId = String(item.id);
-
-    const thumb = document.createElement("img");
-    thumb.className = "queue-item-thumb";
-    thumb.alt = "";
-    thumb.loading = "lazy";
-    thumb.width = 96;
-    thumb.height = 54;
-    if (typeof item.thumbnail === "string" && item.thumbnail !== "") {
-      thumb.src = item.thumbnail;
-    }
-
-    const body = document.createElement("div");
-    body.className = "queue-item-body";
-
-    const title = document.createElement("div");
-    title.className = "queue-item-title";
-    title.textContent = typeof item.title === "string" ? item.title : "";
-    body.append(title);
-
-    if (typeof item.author === "string" && item.author !== "") {
-      const author = document.createElement("small");
-      author.className = "queue-item-author";
-      author.textContent = item.author;
-      body.append(author);
-    }
-
-    row.append(thumb, body);
-    fragment.append(row);
+    fragment.append(buildRow(item));
   }
 
   list.replaceChildren(fragment);
   empty.hidden = items.length !== 0;
+}
+
+function renderPendingItems(list, itemsValue, empty) {
+  replaceRows(list, itemsValue, empty, (item) => {
+    const { row, thumb, body, identified } = itemRowShell(item);
+    if (identified) {
+      row.append(
+        thumb,
+        body,
+        rowActions(
+          rowActionButton("В конец", "defer"),
+          rowActionButton("Пропустить", "skip"),
+        ),
+      );
+    } else {
+      row.append(thumb, body);
+    }
+    return row;
+  });
+}
+
+function renderRecentItems(list, itemsValue, empty) {
+  replaceRows(list, itemsValue, empty, (item) => {
+    const { row, thumb, body, identified } = itemRowShell(item);
+
+    const reason = document.createElement("small");
+    reason.className = "queue-item-reason";
+    reason.textContent = item.watchedReason === "skipped" ? "Пропущено" : "Просмотрено";
+    body.append(reason);
+
+    if (identified) {
+      row.append(
+        thumb,
+        body,
+        rowActions(
+          rowActionButton("Вернуть", "return"),
+          rowActionButton("Забыть", "forget"),
+        ),
+      );
+    } else {
+      row.append(thumb, body);
+    }
+    return row;
+  });
 }
 
 function showQueueNotFound() {

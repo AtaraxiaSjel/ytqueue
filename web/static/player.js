@@ -18,6 +18,9 @@ const PLAYER_ERRORS = {
 
 const area = document.querySelector("#player-area");
 const placeholder = area.querySelector(".player-placeholder");
+const queueList = document.querySelector("#queue-list");
+const recentList = document.querySelector("#recent-list");
+const statusMessage = document.querySelector("#add-msg");
 
 const overlay = document.createElement("div");
 overlay.className = "player-overlay";
@@ -131,7 +134,7 @@ function clearPlayer() {
   overlay.hidden = true;
   panel.hidden = true;
   refreshStage();
-  select(null);
+  selectItem(null);
 }
 
 function ensureApi() {
@@ -326,7 +329,7 @@ async function advanceAfterServerWatch(watchedItem) {
     return;
   }
 
-  select(head);
+  selectItem(head);
   void startPlayback(head, WATCH_NEXT_LABEL);
 }
 
@@ -340,7 +343,7 @@ function advanceLocally(watchedItem) {
     return;
   }
 
-  select(head);
+  selectItem(head);
   void startPlayback(head, WATCH_NEXT_LABEL);
 }
 
@@ -356,6 +359,153 @@ function handlePlayerError(event) {
     },
   ]);
 }
+
+function selectItem(item) {
+  select(item);
+  syncCurrentHighlight();
+}
+
+function syncCurrentHighlight() {
+  const selectedId =
+    state.selected !== null && Number.isInteger(state.selected.id)
+      ? String(state.selected.id)
+      : null;
+
+  for (const row of queueList.querySelectorAll(".queue-item[data-item-id]")) {
+    row.classList.toggle("queue-item--current", row.dataset.itemId === selectedId);
+  }
+}
+
+function clearActionError() {
+  if (statusMessage.dataset.state === "error") {
+    statusMessage.textContent = "";
+    statusMessage.dataset.state = "";
+  }
+}
+
+function reportActionError(error, message) {
+  if (error.name === "SessionExpiredError") return;
+  statusMessage.textContent = error.name === "ApiError" ? message : "Нет соединения";
+  statusMessage.dataset.state = "error";
+}
+
+function queuePath() {
+  return `/api/queues/${encodeURIComponent(state.queueId ?? "")}`;
+}
+
+function findPendingItem(id) {
+  return pendingItems().find((entry) => entry && entry.id === id) ?? null;
+}
+
+async function deferItem(id) {
+  if (state.expired) return;
+
+  try {
+    await apiFetch(`${queuePath()}/items/${encodeURIComponent(String(id))}/defer`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+    });
+    clearActionError();
+  } catch (error) {
+    reportActionError(error, "Не удалось перенести в конец");
+  }
+}
+
+async function skipItem(id) {
+  if (state.expired) return;
+
+  const item = findPendingItem(id);
+  if (item === null) return;
+
+  if (state.selected !== null && state.selected.id === id) {
+    // Skipping the current video reuses the ENDED path: post, then advance.
+    void completeWatched(item, "skipped");
+    return;
+  }
+
+  try {
+    await apiFetch(watchedPath(item), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: "skipped" }),
+    });
+    clearActionError();
+  } catch (error) {
+    reportActionError(error, "Не удалось пропустить");
+  }
+}
+
+async function returnItem(id) {
+  if (state.expired) return;
+
+  try {
+    await apiFetch(`${queuePath()}/items/${encodeURIComponent(String(id))}/return`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+    });
+    clearActionError();
+  } catch (error) {
+    reportActionError(error, "Не удалось вернуть");
+  }
+}
+
+async function forgetItem(id) {
+  if (state.expired) return;
+
+  try {
+    await apiFetch(`${queuePath()}/recent/${encodeURIComponent(String(id))}`, {
+      method: "DELETE",
+    });
+    clearActionError();
+  } catch (error) {
+    reportActionError(error, "Не удалось удалить");
+  }
+}
+
+function handleRowAction(button) {
+  const row = button.closest(".queue-item[data-item-id]");
+  if (row === null) return;
+
+  const id = Number(row.dataset.itemId);
+  if (!Number.isInteger(id)) return;
+
+  switch (button.dataset.action) {
+    case "defer":
+      void deferItem(id);
+      break;
+    case "skip":
+      void skipItem(id);
+      break;
+    case "return":
+      void returnItem(id);
+      break;
+    case "forget":
+      void forgetItem(id);
+      break;
+  }
+}
+
+queueList.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-action]");
+  if (button !== null && queueList.contains(button)) {
+    handleRowAction(button);
+    return;
+  }
+
+  const row = event.target.closest(".queue-item[data-item-id]");
+  if (row === null || !queueList.contains(row)) return;
+
+  const item = findPendingItem(Number(row.dataset.itemId));
+  if (item === null) return;
+
+  selectItem(item);
+  void startPlayback(item);
+});
+
+recentList.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-action]");
+  if (button !== null && recentList.contains(button)) handleRowAction(button);
+});
 
 overlayButton.addEventListener("click", () => {
   const item = overlayItem;
@@ -374,11 +524,15 @@ overlayButton.addEventListener("click", () => {
 onSnapshot((snapshot) => {
   if (state.expired || state.notFound) return;
 
-  if (state.selected !== null) return;
+  if (state.selected !== null) {
+    // Rows are rebuilt on every snapshot; re-apply the current-item mark.
+    syncCurrentHighlight();
+    return;
+  }
 
   const items = Array.isArray(snapshot.items) ? snapshot.items : [];
   if (items.length > 0) {
-    select(items[0]);
+    selectItem(items[0]);
     showOverlay(items[0], WATCH_LABEL);
   } else {
     overlayItem = null;

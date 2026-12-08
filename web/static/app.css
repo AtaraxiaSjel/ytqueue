@@ -690,7 +690,7 @@ button {
 
 .queue-item {
   display: grid;
-  grid-template-columns: var(--thumb-width) minmax(0, 1fr);
+  grid-template-columns: var(--thumb-width) minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   min-height: 64px;
@@ -700,12 +700,21 @@ button {
   transition: background-color 150ms ease;
 }
 
+#queue-list .queue-item {
+  cursor: pointer;
+}
+
 .queue-item:hover {
   background: var(--surface-2);
 }
 
 .queue-item:hover .queue-item-thumb {
   border-color: var(--control-border);
+}
+
+#queue-list .queue-item--current {
+  background: var(--surface-2);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .queue-item-thumb {
@@ -743,6 +752,36 @@ button {
   line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.queue-item-reason {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.queue-item-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.queue-item-action {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  transition: border-color 150ms ease, color 150ms ease;
+}
+
+.queue-item-action:hover {
+  border-color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* Add-form tones. The renderer opts in with data-state="warn" or "error";
