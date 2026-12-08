@@ -7,7 +7,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   enabledQueues: []
 });
 
-const MENU_ROOT_ID = "ytq-send";
+const MENU_LINK_ROOT_ID = "ytq-send-link";
+const MENU_PAGE_ROOT_ID = "ytq-send-page";
 const MENU_PREFIX = "ytq";
 const BADGE_MS = 4000;
 const BADGE_OK = "#2e7d32";
@@ -28,7 +29,9 @@ const YOUTUBE_LINK_PATTERNS = [
   "*://*.youtube.com/*",
   "*://*.youtube-nocookie.com/*",
   "https://i.ytimg.com/vi/*",
-  "https://img.youtube.com/vi/*"
+  "https://i.ytimg.com/vi_webp/*",
+  "https://img.youtube.com/vi/*",
+  "https://img.youtube.com/vi_webp/*"
 ];
 const YOUTUBE_PAGE_PATTERNS = [
   "*://*.youtube.com/watch*",
@@ -166,27 +169,35 @@ function scheduleMenuRebuild() {
 
 async function rebuildMenus() {
   await browser.contextMenus.removeAll();
-  browser.contextMenus.create({
-    id: MENU_ROOT_ID,
-    title: "Отправить в очередь",
-    contexts: ["link", "image", "page"]
-  });
   const settings = await loadSettings();
   const enabled = new Set(settings.enabledQueues);
-  for (const queue of settings.queues) {
-    if (!enabled.has(queue.id)) {
-      continue;
-    }
+  const queues = settings.queues.filter((queue) => enabled.has(queue.id));
+  if (queues.length === 0) {
+    return;
+  }
+  browser.contextMenus.create({
+    id: MENU_LINK_ROOT_ID,
+    title: "Отправить в очередь",
+    contexts: ["link", "image"],
+    targetUrlPatterns: YOUTUBE_LINK_PATTERNS
+  });
+  browser.contextMenus.create({
+    id: MENU_PAGE_ROOT_ID,
+    title: "Отправить в очередь",
+    contexts: ["page"],
+    documentUrlPatterns: YOUTUBE_PAGE_PATTERNS
+  });
+  for (const queue of queues) {
     browser.contextMenus.create({
       id: `${MENU_PREFIX}:${queue.id}:link`,
-      parentId: MENU_ROOT_ID,
+      parentId: MENU_LINK_ROOT_ID,
       title: queue.label,
       contexts: ["link", "image"],
       targetUrlPatterns: YOUTUBE_LINK_PATTERNS
     });
     browser.contextMenus.create({
       id: `${MENU_PREFIX}:${queue.id}:page`,
-      parentId: MENU_ROOT_ID,
+      parentId: MENU_PAGE_ROOT_ID,
       title: queue.label,
       contexts: ["page"],
       documentUrlPatterns: YOUTUBE_PAGE_PATTERNS

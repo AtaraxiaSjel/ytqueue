@@ -208,10 +208,31 @@ async function refreshQueues() {
     showStatus(result.message, result.kind === "auth" ? "auth" : "error");
     return;
   }
-  settings.queues = normalizeQueues(result.queues);
-  void browser.storage.local.set({ queues: settings.queues }).catch(() => {});
-  renderQueues();
-  updateOpenQueue();
+  const serverQueues = new Map(
+    normalizeQueues(result.queues).map((queue) => [queue.id, queue])
+  );
+  let changed = false;
+  for (const queue of settings.queues) {
+    const serverQueue = serverQueues.get(queue.id);
+    if (!serverQueue) {
+      continue;
+    }
+    if (
+      queue.label !== serverQueue.label ||
+      queue.pending !== serverQueue.pending ||
+      queue.recent !== serverQueue.recent
+    ) {
+      queue.label = serverQueue.label;
+      queue.pending = serverQueue.pending;
+      queue.recent = serverQueue.recent;
+      changed = true;
+    }
+  }
+  if (changed) {
+    renderQueues();
+    updateOpenQueue();
+    void browser.storage.local.set({ queues: settings.queues }).catch(() => {});
+  }
   if (els.status.dataset.state === "auth" || els.status.dataset.state === "error") {
     els.status.hidden = true;
     els.status.textContent = "";
