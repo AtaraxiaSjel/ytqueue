@@ -79,10 +79,17 @@ In the extension options:
    remote host.
 2. Set **Токен расширения** to the token contents when the server has one
    configured, otherwise leave it empty.
-3. Click **Загрузить очереди**, tick the queues to expose, then **Сохранить**.
+3. Choose the interface language if needed, click **Загрузить очереди**, tick
+   the queues to expose, then **Сохранить**.
 
-On YouTube, the page, link, and thumbnail context menus show
-**Отправить в очередь** followed by the enabled queue labels.
+The walkthrough quotes the Russian labels; the same controls are shown in the
+selected language. The web UI switches language with the footer `RU | EN`
+toggle; the extension options have an **Interface language** dropdown where
+Auto follows the browser UI language. The choice is stored locally, and queue
+labels are never translated.
+
+On YouTube, the page, link, and thumbnail context menus show the localized
+**Отправить в очередь** (“Send to queue”) followed by the enabled queue labels.
 
 ## Deployment
 
@@ -103,7 +110,7 @@ nix develop -c go vet ./...
 nix develop -c env CGO_ENABLED=0 go build ./cmd/ytqueue
 nix develop -c web-ext lint --source-dir extension
 nix flake check
-nix fmt -- --check
+nix fmt -- --check .
 ```
 
 
