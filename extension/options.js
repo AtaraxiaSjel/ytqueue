@@ -1,0 +1,347 @@
+"use strict";
+
+const HTTP_WARNING = "Адрес без HTTPS: трафик не шифруется.";
+
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+
+const els = {
+  form: document.getElementById("settings"),
+  serverUrl: document.getElementById("server-url"),
+  serverError: document.getElementById("server-error"),
+  extToken: document.getElementById("ext-token"),
+  loadQueues: document.getElementById("load-queues"),
+  queueList: document.getElementById("queue-list"),
+  queueEmpty: document.getElementById("queue-empty"),
+  status: document.getElementById("status"),
+  openService: document.getElementById("open-service"),
+  save: document.querySelector("#settings button[type='submit']")
+};
+
+let savedEnabledIds = [];
+let busy = false;
+
+function normalizeQueues(value) {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value
+    .filter((queue) => queue && typeof queue.id === "string" && typeof queue.label === "string")
+    .map((queue) => ({
+      id: queue.id,
+      label: queue.label,
+      pending: Number.isInteger(queue.pending) ? queue.pending : 0,
+      recent: Number.isInteger(queue.recent) ? queue.recent : 0
+    }));
+}
+
+function normalizeServerUrl(raw) {
+  const value = typeof raw === "string" ? raw.trim() : "";
+  if (value === "") {
+    return { ok: false, message: "Укажите адрес сервера." };
+  }
+  if (!/^https?:\/\//i.test(value)) {
+    return { ok: false, message: "Адрес должен начинаться с http:// или https://." };
+  }
+
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    return { ok: false, message: "Некорректный адрес сервера." };
+  }
+
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    return { ok: false, message: "Адрес должен начинаться с http:// или https://." };
+  }
+  if (url.username !== "" || url.password !== "") {
+    return { ok: false, message: "Адрес не должен содержать логин или пароль." };
+  }
+  if (url.search !== "" || value.includes("?")) {
+    return { ok: false, message: "Адрес не должен содержать параметры запроса." };
+  }
+  if (url.hash !== "" || value.includes("#")) {
+    return { ok: false, message: "Адрес не должен содержать фрагмент." };
+  }
+  if (url.pathname !== "/") {
+    return { ok: false, message: "Укажите адрес без пути." };
+  }
+
+  return {
+    ok: true,
+    url: url.origin,
+    insecure: url.protocol === "http:" && !LOOPBACK_HOSTS.has(url.hostname.toLowerCase())
+  };
+}
+
+function showStatus(message, state) {
+  els.status.textContent = message;
+  els.status.dataset.state = state;
+  els.status.hidden = false;
+}
+
+function hideStatus() {
+  els.status.textContent = "";
+  els.status.hidden = true;
+  delete els.status.dataset.state;
+}
+
+function showServerError(message) {
+  hideStatus();
+  els.serverError.textContent = message;
+  els.serverError.hidden = false;
+  els.serverUrl.setAttribute("aria-describedby", "server-error");
+  els.serverUrl.setAttribute("aria-invalid", "true");
+}
+
+function hideServerError() {
+  els.serverError.textContent = "";
+  els.serverError.hidden = true;
+  els.serverUrl.removeAttribute("aria-describedby");
+  els.serverUrl.removeAttribute("aria-invalid");
+}
+
+function setBusy(value) {
+  busy = value;
+  els.loadQueues.disabled = value;
+  els.save.disabled = value;
+  els.form.setAttribute("aria-busy", String(value));
+}
+
+function updateServiceLink() {
+  const result = normalizeServerUrl(els.serverUrl.value);
+  if (result.ok) {
+    els.openService.setAttribute("href", result.url);
+    els.openService.removeAttribute("aria-disabled");
+    return;
+  }
+  els.openService.removeAttribute("href");
+  els.openService.setAttribute("aria-disabled", "true");
+}
+
+function checkedQueueIds() {
+  const ids = [];
+  for (const checkbox of els.queueList.querySelectorAll("input[type='checkbox']")) {
+    if (checkbox.checked) {
+      ids.push(checkbox.value);
+    }
+  }
+  return ids;
+}
+
+function renderQueues(queues, checkedIds, emptyMessage) {
+  const checked = new Set(checkedIds);
+  const fragment = document.createDocumentFragment();
+
+  for (const queue of queues) {
+    const option = document.createElement("label");
+    option.className = "queue-option";
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.value = queue.id;
+    checkbox.checked = checked.has(queue.id);
+
+    const label = document.createElement("span");
+    label.className = "queue-option__label";
+    label.textContent = queue.label;
+
+    const count = document.createElement("span");
+    count.className = "queue-option__count";
+    count.textContent = `${queue.pending} в очереди`;
+
+    option.append(checkbox, label, count);
+    fragment.append(option);
+  }
+
+  els.queueList.replaceChildren(fragment);
+  els.queueEmpty.textContent = emptyMessage;
+  els.queueEmpty.hidden = queues.length > 0;
+}
+
+function validatedServerUrl() {
+  const result = normalizeServerUrl(els.serverUrl.value);
+  if (!result.ok) {
+    showServerError(result.message);
+    els.serverUrl.focus();
+    updateServiceLink();
+    return null;
+  }
+  hideServerError();
+  return result;
+}
+
+async function handleLoadQueues() {
+  if (busy) {
+    return;
+  }
+  const normalized = validatedServerUrl();
+  if (!normalized) {
+    return;
+  }
+
+  const firstRender = els.queueList.childElementCount === 0;
+  const checked = new Set(checkedQueueIds());
+  if (firstRender) {
+    for (const id of savedEnabledIds) {
+      checked.add(id);
+    }
+  }
+
+  els.serverUrl.value = normalized.url;
+  els.extToken.value = els.extToken.value.trim();
+  updateServiceLink();
+  hideStatus();
+  setBusy(true);
+
+  try {
+    try {
+      await browser.storage.local.set({
+        serverUrl: normalized.url,
+        extToken: els.extToken.value
+      });
+    } catch {
+      showStatus("Не удалось сохранить настройки.", "error");
+      els.status.scrollIntoView({ block: "nearest" });
+      return;
+    }
+
+    let result;
+    try {
+      result = await browser.runtime.sendMessage({ type: "getQueues" });
+    } catch {
+      result = null;
+    }
+
+    if (!result || typeof result !== "object") {
+      showStatus("Нет ответа от расширения.", "error");
+      els.status.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    if (!result.ok) {
+      const message =
+        typeof result.message === "string" && result.message !== ""
+          ? result.message
+          : "Не удалось загрузить очереди.";
+      showStatus(message, result.kind === "auth" ? "auth" : "error");
+      els.status.scrollIntoView({ block: "nearest" });
+      return;
+    }
+
+    const queues = normalizeQueues(result.queues);
+    const available = new Set(queues.map((queue) => queue.id));
+    renderQueues(
+      queues,
+      Array.from(checked).filter((id) => available.has(id)),
+      "На сервере нет доступных очередей."
+    );
+
+    try {
+      await browser.storage.local.set({ queues });
+    } catch {
+      showStatus("Очереди загружены, но не удалось сохранить их локально.", "warn");
+      els.status.scrollIntoView({ block: "nearest" });
+      return;
+    }
+
+    if (normalized.insecure) {
+      showStatus(`Очереди загружены. ${HTTP_WARNING}`, "warn");
+    } else {
+      showStatus("Очереди загружены.", "ok");
+    }
+  } finally {
+    setBusy(false);
+    updateServiceLink();
+  }
+}
+
+async function handleSubmit(event) {
+  event.preventDefault();
+  if (busy) {
+    return;
+  }
+  const normalized = validatedServerUrl();
+  if (!normalized) {
+    return;
+  }
+
+  const checked = checkedQueueIds();
+  els.serverUrl.value = normalized.url;
+  els.extToken.value = els.extToken.value.trim();
+  updateServiceLink();
+  setBusy(true);
+
+  try {
+    await browser.storage.local.set({
+      serverUrl: normalized.url,
+      extToken: els.extToken.value,
+      enabledQueues: checked
+    });
+    savedEnabledIds = checked;
+    if (normalized.insecure) {
+      showStatus(HTTP_WARNING, "warn");
+    } else {
+      showStatus("Сохранено.", "ok");
+    }
+  } catch {
+    showStatus("Не удалось сохранить настройки.", "error");
+  } finally {
+    setBusy(false);
+    updateServiceLink();
+  }
+}
+
+function bindEvents() {
+  els.form.addEventListener("submit", (event) => {
+    void handleSubmit(event);
+  });
+  els.loadQueues.addEventListener("click", () => {
+    void handleLoadQueues();
+  });
+  els.serverUrl.addEventListener("input", () => {
+    hideServerError();
+    updateServiceLink();
+  });
+  els.openService.addEventListener("click", (event) => {
+    if (els.openService.getAttribute("aria-disabled") === "true") {
+      event.preventDefault();
+    }
+  });
+}
+
+async function init() {
+  bindEvents();
+  updateServiceLink();
+
+  let stored;
+  try {
+    stored = await browser.storage.local.get({
+      serverUrl: "",
+      extToken: "",
+      queues: [],
+      enabledQueues: []
+    });
+  } catch {
+    renderQueues([], [], "Очереди ещё не загружены.");
+    updateServiceLink();
+    showStatus("Не удалось загрузить настройки.", "error");
+    return;
+  }
+
+  const serverUrl = typeof stored.serverUrl === "string" ? stored.serverUrl.trim() : "";
+  const extToken = typeof stored.extToken === "string" ? stored.extToken : "";
+  const queues = normalizeQueues(stored.queues);
+  savedEnabledIds = Array.isArray(stored.enabledQueues)
+    ? stored.enabledQueues.filter((id) => typeof id === "string")
+    : [];
+
+  els.serverUrl.value = serverUrl;
+  els.extToken.value = extToken;
+  renderQueues(queues, savedEnabledIds, "Очереди ещё не загружены.");
+  updateServiceLink();
+}
+
+void init().catch(() => {
+  renderQueues([], [], "Очереди ещё не загружены.");
+  updateServiceLink();
+  showStatus("Не удалось загрузить настройки.", "error");
+});

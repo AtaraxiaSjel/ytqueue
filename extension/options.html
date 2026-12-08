@@ -2,7 +2,117 @@
 <html lang="ru">
   <head>
     <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>YouTube Queue — настройки</title>
+    <link rel="stylesheet" href="options.css" />
   </head>
-  <body></body>
+  <body>
+    <header class="page-header">
+      <div class="page-header__inner">
+        <h1 class="wordmark">YouTube Queue</h1>
+        <p class="page-header__tagline">Настройки расширения</p>
+      </div>
+    </header>
+
+    <main class="page">
+      <form id="settings" class="panel" novalidate>
+        <section class="panel__section" aria-labelledby="connection-heading">
+          <h2 id="connection-heading" class="section-title">Подключение</h2>
+          <p class="section-hint">
+            Укажите адрес сервера, чтобы расширение могло отправлять видео в очередь.
+          </p>
+
+          <div class="field">
+            <label class="field__label" for="server-url">Адрес сервера</label>
+            <input
+              id="server-url"
+              name="serverUrl"
+              class="field__input"
+              type="text"
+              inputmode="url"
+              autocomplete="url"
+              spellcheck="false"
+              placeholder="https://queue.example.com"
+            />
+            <p class="field__hint">
+              Без пути и завершающей косой черты. HTTP разрешён, но вне loopback
+              трафик передаётся без шифрования.
+            </p>
+            <p id="server-error" class="field__error" role="alert" hidden></p>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="ext-token">
+              Токен расширения
+              <span class="field__optional">необязательно</span>
+            </label>
+            <input
+              id="ext-token"
+              name="extToken"
+              class="field__input"
+              type="password"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <p class="field__hint">
+              Хранится только в этом браузере и не синхронизируется.
+            </p>
+          </div>
+        </section>
+
+        <section class="panel__section" aria-labelledby="queues-heading">
+          <div class="section-head">
+            <div>
+              <h2 id="queues-heading" class="section-title">Очереди</h2>
+              <p class="section-hint">
+                Отметьте очереди, которые будут доступны в меню расширения.
+              </p>
+            </div>
+            <button id="load-queues" class="button button--secondary" type="button">Загрузить очереди</button>
+          </div>
+
+          <div
+            id="queue-list"
+            class="queue-list"
+            role="group"
+            aria-labelledby="queues-heading"
+          ></div>
+          <p id="queue-empty" class="queue-empty" hidden>Очереди ещё не загружены.</p>
+        </section>
+
+        <section class="panel__section" aria-labelledby="help-heading">
+          <h2 id="help-heading" class="section-title">Если что-то не работает</h2>
+
+          <div class="note">
+            <p class="note__text">
+              <strong>Ошибка AUTH.</strong>
+              Прокси перехватил запрос или токен неверен.
+              <a
+                id="open-service"
+                class="note__link"
+                href="#"
+                target="_blank"
+                rel="noopener noreferrer"
+              >Откройте сервис</a>, войдите и проверьте токен.
+            </p>
+          </div>
+
+          <div class="note">
+            <p class="note__text">
+              <strong>Сервер заблокирован.</strong>
+              Включите доступ к сайту в <code>about:addons</code> → «Разрешения».
+            </p>
+          </div>
+        </section>
+
+        <div class="panel__footer">
+          <p id="status" class="status" role="status" hidden></p>
+          <button type="submit" class="button button--primary">Сохранить</button>
+        </div>
+      </form>
+    </main>
+
+    <script src="options.js"></script>
+  </body>
 </html>
