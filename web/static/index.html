@@ -3,10 +3,73 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#1b1817" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0a09" media="(prefers-color-scheme: dark)">
   <title>ytqueue</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='7'%20fill='%23c62b2b'/%3E%3Cpath%20d='M13%2010l10%206-10%206z'%20fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/app.css">
+  <script defer src="/static/app.js"></script>
+  <script defer src="/static/player.js"></script>
 </head>
 <body>
-  <!-- Placeholder shell; the real UI replaces this file. -->
-  <main><h1>ytqueue</h1></main>
+  <a class="skip-link" href="#main-content">К содержанию</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/" aria-label="ytqueue — на главную">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">ytqueue</span>
+      </a>
+      <nav id="queue-nav" aria-label="Очереди"></nav>
+      <span id="conn-indicator" data-state="pending">подключение</span>
+    </div>
+  </header>
+
+  <div id="banner-conn" class="banner banner--conn" aria-live="polite" hidden>нет соединения</div>
+  <div id="banner-auth" class="banner banner--auth" aria-live="polite" hidden>
+    <span>Сессия истекла — войти заново</span>
+    <button type="button">Перезагрузить</button>
+  </div>
+
+  <main id="main-content" class="page" tabindex="-1">
+    <div class="layout">
+      <section class="player-column">
+        <div id="player-area" role="region" aria-label="Плеер">
+          <div class="player-placeholder">
+            <span class="player-glyph" aria-hidden="true"></span>
+            <p>Здесь появится видео</p>
+          </div>
+        </div>
+        <div class="now">
+          <h1 id="now-title">Ничего не выбрано</h1>
+          <p id="now-author">Выберите видео из очереди</p>
+        </div>
+      </section>
+
+      <aside class="sidebar" aria-label="Очередь и история">
+        <form id="add-form" class="add-form">
+          <label for="add-url">Ссылка на YouTube</label>
+          <div class="add-row">
+            <input id="add-url" name="url" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://youtu.be/…" required aria-describedby="add-msg">
+            <button type="submit">Добавить</button>
+          </div>
+          <p id="add-msg" role="status" aria-live="polite"></p>
+        </form>
+
+        <section class="sidebar-section" aria-labelledby="queue-heading">
+          <h2 id="queue-heading">Очередь</h2>
+          <ul id="queue-list"></ul>
+          <p id="queue-empty">Очередь пуста</p>
+        </section>
+
+        <section class="sidebar-section" aria-labelledby="recent-heading">
+          <h2 id="recent-heading">Недавно просмотренные</h2>
+          <ul id="recent-list"></ul>
+          <p id="recent-empty">Здесь пока ничего нет</p>
+        </section>
+      </aside>
+    </div>
+  </main>
 </body>
 </html>
