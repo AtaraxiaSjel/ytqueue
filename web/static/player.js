@@ -57,6 +57,8 @@ let overlayLabelKey = null;
 let activePanel = null;
 let watchInFlight = false;
 let starting = false;
+let playerReady = false;
+let latestLabelKey = WATCH_KEY;
 let autoplayTimer = 0;
 
 function refreshStage() {
@@ -125,13 +127,15 @@ function pendingItems() {
 
 function destroyPlayer() {
   window.clearTimeout(autoplayTimer);
+  playerReady = false;
   if (ytPlayer !== null) {
+    const player = ytPlayer;
+    ytPlayer = null;
     try {
-      ytPlayer.destroy();
+      player.destroy();
     } catch {
       // The iframe can already be gone if YouTube tore it down first.
     }
-    ytPlayer = null;
   }
   mount.replaceChildren();
   refreshStage();
@@ -192,6 +196,7 @@ async function startPlayback(item, labelKey = WATCH_KEY) {
     return;
   }
 
+  latestLabelKey = labelKey;
   starting = true;
   try {
     await ensureApi();
@@ -214,9 +219,10 @@ async function startPlayback(item, labelKey = WATCH_KEY) {
   refreshStage();
 
   if (ytPlayer === null) {
+    playerReady = false;
     const target = document.createElement("div");
     mount.replaceChildren(target);
-    ytPlayer = new window.YT.Player(target, {
+    const player = new window.YT.Player(target, {
       videoId: item.videoId,
       width: "100%",
       height: "100%",
@@ -226,15 +232,32 @@ async function startPlayback(item, labelKey = WATCH_KEY) {
       },
       events: {
         onReady: () => {
-          ytPlayer.playVideo();
-          scheduleAutoplayCheck(labelKey);
+          if (player !== ytPlayer) return;
+          playerReady = true;
+
+          const current = activeItem;
+          if (current !== null && current.videoId !== item.videoId) {
+            player.loadVideoById({
+              videoId: current.videoId,
+              startSeconds: startSecondsOf(current),
+            });
+          }
+          player.playVideo();
+          scheduleAutoplayCheck(latestLabelKey);
         },
-        onStateChange: handleStateChange,
-        onError: handlePlayerError,
+        onStateChange: (event) => {
+          if (player !== ytPlayer) return;
+          handleStateChange(event);
+        },
+        onError: (event) => {
+          if (player !== ytPlayer) return;
+          handlePlayerError(event);
+        },
       },
     });
+    ytPlayer = player;
     refreshStage();
-  } else {
+  } else if (playerReady) {
     ytPlayer.loadVideoById({
       videoId: item.videoId,
       startSeconds: startSecondsOf(item),
@@ -510,7 +533,12 @@ overlayButton.addEventListener("click", () => {
   const item = overlayItem;
   if (starting || item === null) return;
 
-  if (ytPlayer !== null && activeItem !== null && activeItem.id === item.id) {
+  if (
+    ytPlayer !== null &&
+    playerReady &&
+    activeItem !== null &&
+    activeItem.id === item.id
+  ) {
     overlay.hidden = true;
     ytPlayer.playVideo();
     scheduleAutoplayCheck(WATCH_KEY);
