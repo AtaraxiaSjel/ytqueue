@@ -2,6 +2,10 @@
 
 const I18N = window.I18N;
 
+export function t(key, params) {
+  return I18N.t(key, params);
+}
+
 const QUEUE_PATH = /^\/q\/([^/]+)\/?$/;
 const NAV_REFRESH_MS = 15_000;
 const POLL_INTERVAL_MS = 10_000;

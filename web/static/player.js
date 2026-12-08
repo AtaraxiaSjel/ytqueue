@@ -1,19 +1,19 @@
 // YouTube iframe player: click-to-play, ENDED bookkeeping, failure panels.
 
-import { apiFetch, onSnapshot, select, state } from "./app.js";
+import { apiFetch, onSnapshot, select, state, t } from "./app.js";
 
 const AUTOPLAY_CHECK_MS = 1_000;
 const VIDEO_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
 
-const WATCH_LABEL = "Смотреть";
-const WATCH_NEXT_LABEL = "Смотреть следующее";
+const WATCH_KEY = "item.watch";
+const WATCH_NEXT_KEY = "item.watch_next";
 
-const PLAYER_ERRORS = {
-  2: "Видео нельзя воспроизвести",
-  5: "Ошибка воспроизведения",
-  100: "Видео удалено или недоступно",
-  101: "Владелец запретил встраивание этого видео",
-  150: "Владелец запретил встраивание этого видео",
+const PLAYER_ERROR_KEYS = {
+  2: "item.error.unplayable",
+  5: "item.error.playback",
+  100: "item.error.removed",
+  101: "item.error.embed_forbidden",
+  150: "item.error.embed_forbidden",
 };
 
 const area = document.querySelector("#player-area");
@@ -53,6 +53,8 @@ let apiPromise = null;
 let ytPlayer = null;
 let activeItem = null;
 let overlayItem = null;
+let overlayLabelKey = null;
+let activePanel = null;
 let watchInFlight = false;
 let starting = false;
 let autoplayTimer = 0;
@@ -62,9 +64,10 @@ function refreshStage() {
   placeholder.hidden = !idle;
 }
 
-function showOverlay(item, label) {
+function showOverlay(item, labelKey) {
   overlayItem = item;
-  overlayButton.textContent = label;
+  overlayLabelKey = labelKey;
+  overlayButton.textContent = t(labelKey);
   if (typeof item.thumbnail === "string" && item.thumbnail !== "") {
     overlayThumb.src = item.thumbnail;
     overlayThumb.hidden = false;
@@ -77,20 +80,27 @@ function showOverlay(item, label) {
   refreshStage();
 }
 
-function showPanel(message, actions) {
-  panelMessage.textContent = message;
+function renderPanel() {
+  if (activePanel === null) return;
+
+  panelMessage.textContent = t(activePanel.messageKey);
   panelActions.replaceChildren();
 
-  for (const action of actions) {
+  for (const action of activePanel.actions) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = action.primary
       ? "player-button"
       : "player-button player-button--ghost";
-    button.textContent = action.label;
+    button.textContent = t(action.labelKey);
     button.addEventListener("click", action.onClick);
     panelActions.append(button);
   }
+}
+
+function showPanel(messageKey, actions) {
+  activePanel = { messageKey, actions };
+  renderPanel();
 
   overlay.hidden = true;
   panel.hidden = false;
@@ -159,7 +169,7 @@ function ensureApi() {
   return apiPromise;
 }
 
-function scheduleAutoplayCheck(blockedLabel) {
+function scheduleAutoplayCheck(blockedKey) {
   window.clearTimeout(autoplayTimer);
   autoplayTimer = window.setTimeout(() => {
     if (ytPlayer === null) return;
@@ -171,11 +181,11 @@ function scheduleAutoplayCheck(blockedLabel) {
       return;
     }
     // Autoplay policy or a stalled frame kept the video from starting.
-    showOverlay(activeItem, blockedLabel);
+    showOverlay(activeItem, blockedKey);
   }, AUTOPLAY_CHECK_MS);
 }
 
-async function startPlayback(item, blockedLabel = WATCH_LABEL) {
+async function startPlayback(item, labelKey = WATCH_KEY) {
   if (starting) return;
   if (!item || typeof item.videoId !== "string" || !VIDEO_ID_PATTERN.test(item.videoId)) {
     showUnavailable(item);
@@ -187,11 +197,11 @@ async function startPlayback(item, blockedLabel = WATCH_LABEL) {
     await ensureApi();
   } catch {
     starting = false;
-    showPanel("Не удалось загрузить плеер YouTube", [
+    showPanel("item.api_failed", [
       {
-        label: "Повторить",
+        labelKey: "item.retry",
         primary: true,
-        onClick: () => void startPlayback(item, blockedLabel),
+        onClick: () => void startPlayback(item, labelKey),
       },
     ]);
     return;
@@ -217,7 +227,7 @@ async function startPlayback(item, blockedLabel = WATCH_LABEL) {
       events: {
         onReady: () => {
           ytPlayer.playVideo();
-          scheduleAutoplayCheck(blockedLabel);
+          scheduleAutoplayCheck(labelKey);
         },
         onStateChange: handleStateChange,
         onError: handlePlayerError,
@@ -229,7 +239,7 @@ async function startPlayback(item, blockedLabel = WATCH_LABEL) {
       videoId: item.videoId,
       startSeconds: startSecondsOf(item),
     });
-    scheduleAutoplayCheck(blockedLabel);
+    scheduleAutoplayCheck(labelKey);
   }
 }
 
@@ -257,23 +267,23 @@ function showUnavailable(item) {
       ? []
       : [
           {
-            label: "Пропустить",
+            labelKey: "item.skip",
             primary: true,
             onClick: () => void completeWatched(activeItem, "skipped"),
           },
         ];
-  showPanel("Видео недоступно", actions);
+  showPanel("item.unavailable", actions);
 }
 
 function showWatchedFailurePanel(item, reason) {
-  showPanel("Не удалось отметить видео просмотренным", [
+  showPanel("item.watch_failed", [
     {
-      label: "Повторить",
+      labelKey: "item.retry",
       primary: true,
       onClick: () => void completeWatched(item, reason),
     },
     {
-      label: "Дальше без сохранения",
+      labelKey: "item.advance_without_saving",
       primary: false,
       onClick: () => advanceLocally(item),
     },
@@ -330,7 +340,7 @@ async function advanceAfterServerWatch(watchedItem) {
   }
 
   selectItem(head);
-  void startPlayback(head, WATCH_NEXT_LABEL);
+  void startPlayback(head, WATCH_NEXT_KEY);
 }
 
 function advanceLocally(watchedItem) {
@@ -344,16 +354,16 @@ function advanceLocally(watchedItem) {
   }
 
   selectItem(head);
-  void startPlayback(head, WATCH_NEXT_LABEL);
+  void startPlayback(head, WATCH_NEXT_KEY);
 }
 
 function handlePlayerError(event) {
   const code = event && typeof event.data === "number" ? event.data : 0;
   const item = activeItem;
   destroyPlayer();
-  showPanel(PLAYER_ERRORS[code] ?? "Видео недоступно", [
+  showPanel(PLAYER_ERROR_KEYS[code] ?? "item.unavailable", [
     {
-      label: "Пропустить",
+      labelKey: "item.skip",
       primary: true,
       onClick: () => void completeWatched(item, "skipped"),
     },
@@ -371,9 +381,10 @@ function clearActionError() {
   }
 }
 
-function reportActionError(error, message) {
+function reportActionError(error, messageKey) {
   if (error.name === "SessionExpiredError") return;
-  statusMessage.textContent = error.name === "ApiError" ? message : "Нет соединения";
+  statusMessage.textContent =
+    error.name === "ApiError" ? t(messageKey) : t("err.network");
   statusMessage.dataset.state = "error";
 }
 
@@ -395,7 +406,7 @@ async function deferItem(id) {
     });
     clearActionError();
   } catch (error) {
-    reportActionError(error, "Не удалось перенести в конец");
+    reportActionError(error, "item.defer_failed");
   }
 }
 
@@ -419,7 +430,7 @@ async function skipItem(id) {
     });
     clearActionError();
   } catch (error) {
-    reportActionError(error, "Не удалось пропустить");
+    reportActionError(error, "item.skip_failed");
   }
 }
 
@@ -433,7 +444,7 @@ async function returnItem(id) {
     });
     clearActionError();
   } catch (error) {
-    reportActionError(error, "Не удалось вернуть");
+    reportActionError(error, "item.return_failed");
   }
 }
 
@@ -446,7 +457,7 @@ async function forgetItem(id) {
     });
     clearActionError();
   } catch (error) {
-    reportActionError(error, "Не удалось удалить");
+    reportActionError(error, "item.forget_failed");
   }
 }
 
@@ -502,11 +513,18 @@ overlayButton.addEventListener("click", () => {
   if (ytPlayer !== null && activeItem !== null && activeItem.id === item.id) {
     overlay.hidden = true;
     ytPlayer.playVideo();
-    scheduleAutoplayCheck(WATCH_LABEL);
+    scheduleAutoplayCheck(WATCH_KEY);
     return;
   }
 
-  void startPlayback(item, WATCH_LABEL);
+  void startPlayback(item, WATCH_KEY);
+});
+
+document.addEventListener("i18n:change", () => {
+  if (!overlay.hidden && overlayLabelKey !== null) {
+    overlayButton.textContent = t(overlayLabelKey);
+  }
+  if (!panel.hidden) renderPanel();
 });
 
 onSnapshot((snapshot) => {
@@ -521,7 +539,7 @@ onSnapshot((snapshot) => {
   const items = Array.isArray(snapshot.items) ? snapshot.items : [];
   if (items.length > 0) {
     selectItem(items[0]);
-    showOverlay(items[0], WATCH_LABEL);
+    showOverlay(items[0], WATCH_KEY);
   } else {
     overlayItem = null;
     overlay.hidden = true;
