@@ -432,6 +432,117 @@ button {
   line-height: 1.4;
 }
 
+.player-mount {
+  position: absolute;
+  inset: 0;
+}
+
+.player-mount iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* Overlay: thumbnail plus the click-to-play gesture for the selected video.
+   Sits above the iframe so a blocked autoplay never hides the action. */
+
+.player-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  padding: 24px;
+  background-color: var(--stage);
+  background-image:
+    radial-gradient(80% 60% at 50% 0%, var(--stage-glow), transparent 65%),
+    repeating-linear-gradient(0deg, transparent 0 47px, var(--stage-grid) 47px 48px),
+    repeating-linear-gradient(90deg, transparent 0 47px, var(--stage-grid) 47px 48px);
+  text-align: center;
+}
+
+.player-overlay-thumb {
+  display: block;
+  width: min(320px, 100%);
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border: 1px solid var(--stage-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--stage-border);
+}
+
+/* Panel: playback and bookkeeping failures. Only explicit actions leave it. */
+
+.player-panel {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 24px;
+  background: var(--stage);
+  color: var(--stage-fg);
+  text-align: center;
+}
+
+.player-panel p {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.player-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.player-button {
+  padding: 10px 20px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.player-button:hover {
+  border-color: var(--accent-strong);
+  background: var(--accent-strong);
+}
+
+.player-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.player-button--ghost {
+  border-color: var(--stage-border-strong);
+  background: transparent;
+  color: var(--stage-fg);
+}
+
+.player-button--ghost:hover {
+  border-color: var(--stage-fg);
+  background: var(--stage-border);
+}
+
+.player-button--ghost:focus-visible {
+  outline-color: var(--stage-fg);
+}
+
 .now {
   margin-top: clamp(20px, 2.5vw, 28px);
   padding-left: 18px;
