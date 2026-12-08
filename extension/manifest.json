@@ -15,7 +15,7 @@
   "permissions": ["contextMenus", "storage", "notifications", "activeTab"],
   "host_permissions": ["*://*/*"],
   "background": {
-    "scripts": ["background.js"]
+    "scripts": ["i18n.js", "locales/ru.js", "locales/en.js", "background.js"]
   },
   "action": {
     "default_title": "YouTube Queue",

@@ -38,20 +38,20 @@ const YOUTUBE_PAGE_PATTERNS = [
   "*://*.youtube.com/shorts/*"
 ];
 
-const MESSAGES = {
-  added: "Добавлено",
-  duplicate: "Уже в очереди",
-  warning: "Метаданные не получены",
-  auth: "AUTH: проверьте токен или доступ к серверу",
-  network: "Сервер недоступен",
-  timeout: "Сервер не ответил вовремя",
-  queueNotFound: "Очередь не найдена",
-  mediaType: "Сервер отклонил формат запроса",
-  invalidURL: "Это не ссылка на YouTube-видео",
-  permission: "Нет доступа к серверу; включите доступ в about:addons",
-  config: "Сервер не настроен",
-  badServer: "Некорректный адрес сервера",
-  badResponse: "Некорректный ответ сервера"
+const MESSAGE_KEYS = {
+  added: "queue.add.success",
+  duplicate: "queue.add.duplicate",
+  warning: "queue.add.warning",
+  auth: "err.auth",
+  network: "err.server_unavailable",
+  timeout: "err.timeout",
+  queueNotFound: "err.queue_not_found",
+  mediaType: "err.format_rejected",
+  invalidURL: "err.not_video",
+  permission: "err.permission",
+  config: "err.server_not_configured",
+  badServer: "err.bad_server",
+  badResponse: "err.bad_response"
 };
 
 async function loadSettings() {
@@ -168,6 +168,7 @@ function scheduleMenuRebuild() {
 }
 
 async function rebuildMenus() {
+  await I18N.init();
   await browser.contextMenus.removeAll();
   const settings = await loadSettings();
   const enabled = new Set(settings.enabledQueues);
@@ -177,13 +178,13 @@ async function rebuildMenus() {
   }
   browser.contextMenus.create({
     id: MENU_LINK_ROOT_ID,
-    title: "Отправить в очередь",
+    title: I18N.t("app.send_to_queue"),
     contexts: ["link", "image"],
     targetUrlPatterns: YOUTUBE_LINK_PATTERNS
   });
   browser.contextMenus.create({
     id: MENU_PAGE_ROOT_ID,
-    title: "Отправить в очередь",
+    title: I18N.t("app.send_to_queue"),
     contexts: ["page"],
     documentUrlPatterns: YOUTUBE_PAGE_PATTERNS
   });
@@ -231,13 +232,13 @@ async function clearBadge() {
 }
 
 function notifyResult(queueLabel, message) {
-  const prefix = queueLabel ? `«${queueLabel}»: ` : "";
+  const key = queueLabel ? "notify.added" : "notify.added_no_queue";
   void browser.notifications
     .create(`ytq-result-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, {
       type: "basic",
       iconUrl: browser.runtime.getURL("icons/128.png"),
       title: "YouTube Queue",
-      message: prefix + message
+      message: I18N.t(key, { queue: queueLabel, message })
     })
     .catch(() => {});
 }
@@ -282,16 +283,16 @@ async function hasServerPermission(server) {
 
 function resolveServer(settings) {
   if (settings.serverUrl === "") {
-    return { error: failure("config", MESSAGES.config) };
+    return { error: failure("config", I18N.t(MESSAGE_KEYS.config)) };
   }
   let server;
   try {
     server = new URL(settings.serverUrl);
   } catch {
-    return { error: failure("config", MESSAGES.badServer) };
+    return { error: failure("config", I18N.t(MESSAGE_KEYS.badServer)) };
   }
   if (server.protocol !== "http:" && server.protocol !== "https:") {
-    return { error: failure("config", MESSAGES.badServer) };
+    return { error: failure("config", I18N.t(MESSAGE_KEYS.badServer)) };
   }
   return { server };
 }
@@ -307,22 +308,29 @@ function isAuthResponse(response) {
 
 function requestFailure(error) {
   const timedOut = Boolean(error) && error.name === "AbortError";
-  return failure("network", timedOut ? MESSAGES.timeout : MESSAGES.network);
+  return failure(
+    "network",
+    I18N.t(timedOut ? MESSAGE_KEYS.timeout : MESSAGE_KEYS.network)
+  );
 }
 
 function statusFailure(status) {
   switch (status) {
     case 404:
-      return failure("queue", MESSAGES.queueNotFound, { status });
+      return failure("queue", I18N.t(MESSAGE_KEYS.queueNotFound), { status });
     case 415:
-      return failure("media", MESSAGES.mediaType, { status });
+      return failure("media", I18N.t(MESSAGE_KEYS.mediaType), { status });
     case 422:
-      return failure("invalid", MESSAGES.invalidURL, { status });
+      return failure("invalid", I18N.t(MESSAGE_KEYS.invalidURL), { status });
     default:
       if (status >= 500) {
-        return failure("server", MESSAGES.network, { status });
+        return failure("server", I18N.t(MESSAGE_KEYS.network), { status });
       }
-      return failure("server", `Сервер отклонил запрос (${status})`, { status });
+      return failure(
+        "server",
+        I18N.t("err.server_status", { status }),
+        { status }
+      );
   }
 }
 
@@ -346,7 +354,7 @@ async function performSend(queueId, url, settings) {
     return error;
   }
   if (!(await hasServerPermission(server))) {
-    return failure("permission", MESSAGES.permission);
+    return failure("permission", I18N.t(MESSAGE_KEYS.permission));
   }
 
   const headers = { "Content-Type": "application/json" };
@@ -370,7 +378,7 @@ async function performSend(queueId, url, settings) {
   }
 
   if (isAuthResponse(response)) {
-    return failure("auth", MESSAGES.auth, { status: response.status });
+    return failure("auth", I18N.t(MESSAGE_KEYS.auth), { status: response.status });
   }
 
   if (response.status === 200 || response.status === 201) {
@@ -378,7 +386,9 @@ async function performSend(queueId, url, settings) {
     try {
       body = await response.json();
     } catch {
-      return failure("server", MESSAGES.badResponse, { status: response.status });
+      return failure("server", I18N.t(MESSAGE_KEYS.badResponse), {
+        status: response.status
+      });
     }
     const duplicate = Boolean(body && body.duplicate === true);
     const warning = body && typeof body.warning === "string" ? body.warning : null;
@@ -389,7 +399,11 @@ async function performSend(queueId, url, settings) {
       duplicate,
       reactivated: Boolean(body && body.reactivated === true),
       warning,
-      message: duplicate ? MESSAGES.duplicate : warning ? MESSAGES.warning : MESSAGES.added
+      message: duplicate
+        ? I18N.t(MESSAGE_KEYS.duplicate)
+        : warning
+          ? I18N.t(MESSAGE_KEYS.warning)
+          : I18N.t(MESSAGE_KEYS.added)
     };
   }
 
@@ -402,7 +416,7 @@ async function performQueues(settings) {
     return error;
   }
   if (!(await hasServerPermission(server))) {
-    return failure("permission", MESSAGES.permission);
+    return failure("permission", I18N.t(MESSAGE_KEYS.permission));
   }
 
   const headers = {};
@@ -424,7 +438,7 @@ async function performQueues(settings) {
   }
 
   if (isAuthResponse(response)) {
-    return failure("auth", MESSAGES.auth, { status: response.status });
+    return failure("auth", I18N.t(MESSAGE_KEYS.auth), { status: response.status });
   }
   if (response.status !== 200) {
     return statusFailure(response.status);
@@ -434,12 +448,15 @@ async function performQueues(settings) {
   try {
     body = await response.json();
   } catch {
-    return failure("server", MESSAGES.badResponse, { status: response.status });
+    return failure("server", I18N.t(MESSAGE_KEYS.badResponse), {
+      status: response.status
+    });
   }
   return { ok: true, queues: normalizeQueues(body ? body.queues : null) };
 }
 
 async function sendToQueue(queueId, url, { notify = false } = {}) {
+  await I18N.init();
   const settings = await loadSettings();
   const result = await performSend(queueId, url, settings);
   showFeedback(result, queueId, settings, notify);
@@ -472,7 +489,7 @@ browser.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") {
     return undefined;
   }
-  const relevant = ["serverUrl", "extToken", "queues", "enabledQueues"];
+  const relevant = ["serverUrl", "extToken", "queues", "enabledQueues", "lang"];
   if (!relevant.some((key) => key in changes)) {
     return undefined;
   }
@@ -492,6 +509,7 @@ browser.runtime.onMessage.addListener((message) => {
   }
   if (message.type === "getQueues") {
     return loadSettings().then(async (settings) => {
+      await I18N.init();
       const result = await performQueues(settings);
       if (!result.ok) {
         showBadge(result);

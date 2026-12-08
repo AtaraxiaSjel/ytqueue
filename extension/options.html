@@ -1,30 +1,31 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="color-scheme" content="light dark" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>YouTube Queue — настройки</title>
+    <title data-i18n="settings.title"></title>
     <link rel="stylesheet" href="options.css" />
+    <script src="i18n.js"></script>
+    <script src="locales/ru.js"></script>
+    <script src="locales/en.js"></script>
   </head>
   <body>
     <header class="page-header">
       <div class="page-header__inner">
         <h1 class="wordmark">YouTube Queue</h1>
-        <p class="page-header__tagline">Настройки расширения</p>
+        <p class="page-header__tagline" data-i18n="settings.heading"></p>
       </div>
     </header>
 
     <main class="page">
       <form id="settings" class="panel" novalidate>
         <section class="panel__section" aria-labelledby="connection-heading">
-          <h2 id="connection-heading" class="section-title">Подключение</h2>
-          <p class="section-hint">
-            Укажите адрес сервера, чтобы расширение могло отправлять видео в очередь.
-          </p>
+          <h2 id="connection-heading" class="section-title" data-i18n="settings.connection_heading"></h2>
+          <p class="section-hint" data-i18n="settings.connection_hint"></p>
 
           <div class="field">
-            <label class="field__label" for="server-url">Адрес сервера</label>
+            <label class="field__label" for="server-url" data-i18n="settings.server_label"></label>
             <input
               id="server-url"
               name="serverUrl"
@@ -35,17 +36,14 @@
               spellcheck="false"
               placeholder="https://queue.example.com"
             />
-            <p class="field__hint">
-              Без пути и завершающей косой черты. HTTP разрешён, но вне loopback
-              трафик передаётся без шифрования.
-            </p>
+            <p class="field__hint" data-i18n="settings.server_hint"></p>
             <p id="server-error" class="field__error" role="alert" hidden></p>
           </div>
 
           <div class="field">
             <label class="field__label" for="ext-token">
-              Токен расширения
-              <span class="field__optional">необязательно</span>
+              <span data-i18n="settings.token_label"></span>
+              <span class="field__optional" data-i18n="settings.optional"></span>
             </label>
             <input
               id="ext-token"
@@ -55,21 +53,17 @@
               autocomplete="off"
               spellcheck="false"
             />
-            <p class="field__hint">
-              Хранится только в этом браузере и не синхронизируется.
-            </p>
+            <p class="field__hint" data-i18n="settings.token_hint"></p>
           </div>
         </section>
 
         <section class="panel__section" aria-labelledby="queues-heading">
           <div class="section-head">
             <div>
-              <h2 id="queues-heading" class="section-title">Очереди</h2>
-              <p class="section-hint">
-                Отметьте очереди, которые будут доступны в меню расширения.
-              </p>
+              <h2 id="queues-heading" class="section-title" data-i18n="settings.queues_heading"></h2>
+              <p class="section-hint" data-i18n="settings.queues_hint"></p>
             </div>
-            <button id="load-queues" class="button button--secondary" type="button">Загрузить очереди</button>
+            <button id="load-queues" class="button button--secondary" type="button" data-i18n="settings.load_queues"></button>
           </div>
 
           <div
@@ -78,37 +72,41 @@
             role="group"
             aria-labelledby="queues-heading"
           ></div>
-          <p id="queue-empty" class="queue-empty" hidden>Очереди ещё не загружены.</p>
+          <p id="queue-empty" class="queue-empty" data-i18n="settings.not_loaded" hidden></p>
         </section>
 
         <section class="panel__section" aria-labelledby="help-heading">
-          <h2 id="help-heading" class="section-title">Если что-то не работает</h2>
+          <h2 id="help-heading" class="section-title" data-i18n="settings.troubleshooting_heading"></h2>
 
           <div class="note">
             <p class="note__text">
-              <strong>Ошибка AUTH.</strong>
-              Прокси перехватил запрос или токен неверен.
+              <strong data-i18n="settings.auth_error"></strong>
+              <span data-i18n="settings.auth_hint"></span>
+            </p>
+            <p class="note__text">
               <a
                 id="open-service"
                 class="note__link"
                 href="#"
                 target="_blank"
                 rel="noopener noreferrer"
-              >Откройте сервис</a>, войдите и проверьте токен.
+                data-i18n="settings.open_service"
+              ></a>
+              <span data-i18n="settings.auth_check"></span>
             </p>
           </div>
 
           <div class="note">
             <p class="note__text">
-              <strong>Сервер заблокирован.</strong>
-              Включите доступ к сайту в <code>about:addons</code> → «Разрешения».
+              <strong data-i18n="settings.blocked_title"></strong>
+              <span data-i18n="settings.blocked_hint"></span>
             </p>
           </div>
         </section>
 
         <div class="panel__footer">
           <p id="status" class="status" role="status" hidden></p>
-          <button type="submit" class="button button--primary">Сохранить</button>
+          <button type="submit" class="button button--primary" data-i18n="settings.save"></button>
         </div>
       </form>
     </main>

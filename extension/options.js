@@ -1,7 +1,5 @@
 "use strict";
 
-const HTTP_WARNING = "Адрес без HTTPS: трафик не шифруется.";
-
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
 const els = {
@@ -37,33 +35,33 @@ function normalizeQueues(value) {
 function normalizeServerUrl(raw) {
   const value = typeof raw === "string" ? raw.trim() : "";
   if (value === "") {
-    return { ok: false, message: "Укажите адрес сервера." };
+    return { ok: false, code: "settings.err.required" };
   }
   if (!/^https?:\/\//i.test(value)) {
-    return { ok: false, message: "Адрес должен начинаться с http:// или https://." };
+    return { ok: false, code: "settings.err.scheme" };
   }
 
   let url;
   try {
     url = new URL(value);
   } catch {
-    return { ok: false, message: "Некорректный адрес сервера." };
+    return { ok: false, code: "settings.err.invalid" };
   }
 
   if (url.protocol !== "http:" && url.protocol !== "https:") {
-    return { ok: false, message: "Адрес должен начинаться с http:// или https://." };
+    return { ok: false, code: "settings.err.scheme" };
   }
   if (url.username !== "" || url.password !== "") {
-    return { ok: false, message: "Адрес не должен содержать логин или пароль." };
+    return { ok: false, code: "settings.err.credentials" };
   }
   if (url.search !== "" || value.includes("?")) {
-    return { ok: false, message: "Адрес не должен содержать параметры запроса." };
+    return { ok: false, code: "settings.err.query" };
   }
   if (url.hash !== "" || value.includes("#")) {
-    return { ok: false, message: "Адрес не должен содержать фрагмент." };
+    return { ok: false, code: "settings.err.fragment" };
   }
   if (url.pathname !== "/") {
-    return { ok: false, message: "Укажите адрес без пути." };
+    return { ok: false, code: "settings.err.path" };
   }
 
   return {
@@ -128,7 +126,7 @@ function checkedQueueIds() {
   return ids;
 }
 
-function renderQueues(queues, checkedIds, emptyMessage) {
+function renderQueues(queues, checkedIds, emptyKey) {
   const checked = new Set(checkedIds);
   const fragment = document.createDocumentFragment();
 
@@ -147,21 +145,21 @@ function renderQueues(queues, checkedIds, emptyMessage) {
 
     const count = document.createElement("span");
     count.className = "queue-option__count";
-    count.textContent = `${queue.pending} в очереди`;
+    count.textContent = I18N.t("settings.queue_count", { count: queue.pending });
 
     option.append(checkbox, label, count);
     fragment.append(option);
   }
 
   els.queueList.replaceChildren(fragment);
-  els.queueEmpty.textContent = emptyMessage;
+  els.queueEmpty.textContent = I18N.t(emptyKey);
   els.queueEmpty.hidden = queues.length > 0;
 }
 
 function validatedServerUrl() {
   const result = normalizeServerUrl(els.serverUrl.value);
   if (!result.ok) {
-    showServerError(result.message);
+    showServerError(I18N.t(result.code));
     els.serverUrl.focus();
     updateServiceLink();
     return null;
@@ -200,7 +198,7 @@ async function handleLoadQueues() {
         extToken: els.extToken.value
       });
     } catch {
-      showStatus("Не удалось сохранить настройки.", "error");
+      showStatus(I18N.t("settings.save_failed"), "error");
       els.status.scrollIntoView({ block: "nearest" });
       return;
     }
@@ -213,7 +211,7 @@ async function handleLoadQueues() {
     }
 
     if (!result || typeof result !== "object") {
-      showStatus("Нет ответа от расширения.", "error");
+      showStatus(I18N.t("settings.no_response"), "error");
       els.status.scrollIntoView({ block: "nearest" });
       return;
     }
@@ -221,7 +219,7 @@ async function handleLoadQueues() {
       const message =
         typeof result.message === "string" && result.message !== ""
           ? result.message
-          : "Не удалось загрузить очереди.";
+          : I18N.t("settings.load_failed");
       showStatus(message, result.kind === "auth" ? "auth" : "error");
       els.status.scrollIntoView({ block: "nearest" });
       return;
@@ -232,21 +230,21 @@ async function handleLoadQueues() {
     renderQueues(
       queues,
       Array.from(checked).filter((id) => available.has(id)),
-      "На сервере нет доступных очередей."
+      "settings.no_queues"
     );
 
     try {
       await browser.storage.local.set({ queues });
     } catch {
-      showStatus("Очереди загружены, но не удалось сохранить их локально.", "warn");
+      showStatus(I18N.t("settings.queues_save_failed"), "warn");
       els.status.scrollIntoView({ block: "nearest" });
       return;
     }
 
     if (normalized.insecure) {
-      showStatus(`Очереди загружены. ${HTTP_WARNING}`, "warn");
+      showStatus(I18N.t("settings.queues_loaded_insecure"), "warn");
     } else {
-      showStatus("Очереди загружены.", "ok");
+      showStatus(I18N.t("settings.queues_loaded"), "ok");
     }
   } finally {
     setBusy(false);
@@ -278,12 +276,12 @@ async function handleSubmit(event) {
     });
     savedEnabledIds = checked;
     if (normalized.insecure) {
-      showStatus(HTTP_WARNING, "warn");
+      showStatus(I18N.t("settings.saved_insecure"), "warn");
     } else {
-      showStatus("Сохранено.", "ok");
+      showStatus(I18N.t("settings.saved"), "ok");
     }
   } catch {
-    showStatus("Не удалось сохранить настройки.", "error");
+    showStatus(I18N.t("settings.save_failed"), "error");
   } finally {
     setBusy(false);
     updateServiceLink();
@@ -309,6 +307,7 @@ function bindEvents() {
 }
 
 async function init() {
+  await I18N.init();
   bindEvents();
   updateServiceLink();
 
@@ -321,9 +320,9 @@ async function init() {
       enabledQueues: []
     });
   } catch {
-    renderQueues([], [], "Очереди ещё не загружены.");
+    renderQueues([], [], "settings.not_loaded");
     updateServiceLink();
-    showStatus("Не удалось загрузить настройки.", "error");
+    showStatus(I18N.t("settings.settings_load_failed"), "error");
     return;
   }
 
@@ -336,12 +335,12 @@ async function init() {
 
   els.serverUrl.value = serverUrl;
   els.extToken.value = extToken;
-  renderQueues(queues, savedEnabledIds, "Очереди ещё не загружены.");
+  renderQueues(queues, savedEnabledIds, "settings.not_loaded");
   updateServiceLink();
 }
 
 void init().catch(() => {
-  renderQueues([], [], "Очереди ещё не загружены.");
+  renderQueues([], [], "settings.not_loaded");
   updateServiceLink();
-  showStatus("Не удалось загрузить настройки.", "error");
+  showStatus(I18N.t("settings.settings_load_failed"), "error");
 });
