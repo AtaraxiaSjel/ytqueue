@@ -7,6 +7,12 @@ independently; each release ships one component unless stated otherwise.
 
 ### [Unreleased]
 
+#### Changed
+
+- The player stays in view while a long queue scrolls on desktop.
+- The sidebar shows queue and history as tabs, keeps the tab bar in view
+  while the list scrolls, and remembers the active tab.
+
 ### [0.1.0] - 2026-12-09
 
 #### Added

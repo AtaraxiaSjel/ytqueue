@@ -10,6 +10,7 @@ const QUEUE_PATH = /^\/q\/([^/]+)\/?$/;
 const NAV_REFRESH_MS = 15_000;
 const POLL_INTERVAL_MS = 10_000;
 const MAX_CONSECUTIVE_SSE_ERRORS = 2;
+const TAB_STORAGE_KEY = "ytqueue.sidebar.tab";
 
 const CONNECTION_KEYS = {
   pending: "app.connection.pending",
@@ -27,6 +28,12 @@ const dom = {
   addInput: document.querySelector("#add-url"),
   addSubmit: document.querySelector("#add-form button[type='submit']"),
   addMsg: document.querySelector("#add-msg"),
+  sidebarTabs: document.querySelector("#sidebar-tabs"),
+  tabButtons: Array.from(
+    document.querySelectorAll('#sidebar-tabs [role="tab"]'),
+  ),
+  queuePanel: document.querySelector("#panel-queue"),
+  recentPanel: document.querySelector("#panel-recent"),
   queueList: document.querySelector("#queue-list"),
   queueEmpty: document.querySelector("#queue-empty"),
   recentList: document.querySelector("#recent-list"),
@@ -35,6 +42,76 @@ const dom = {
   nowAuthor: document.querySelector("#now-author"),
   playerArea: document.querySelector("#player-area"),
 };
+
+function readStoredTab() {
+  try {
+    const value = localStorage.getItem(TAB_STORAGE_KEY);
+    return value === "queue" || value === "recent" ? value : "queue";
+  } catch {
+    return "queue";
+  }
+}
+
+function activateTab(tab, { persist = true, focus = false } = {}) {
+  const next = tab === "recent" ? "recent" : "queue";
+  let selectedButton = null;
+
+  for (const button of dom.tabButtons) {
+    const selected = button.id === `tab-${next}`;
+    if (selected) selectedButton = button;
+    button.setAttribute("aria-selected", selected ? "true" : "false");
+    button.tabIndex = selected ? 0 : -1;
+  }
+
+  dom.queuePanel.hidden = next !== "queue";
+  dom.recentPanel.hidden = next !== "recent";
+
+  if (focus && selectedButton !== null) selectedButton.focus();
+
+  if (persist) {
+    try {
+      localStorage.setItem(TAB_STORAGE_KEY, next);
+    } catch {
+      // Storage may be blocked; the choice still applies to this page.
+    }
+  }
+}
+
+function initSidebarTabs() {
+  activateTab(readStoredTab(), { persist: false });
+
+  dom.sidebarTabs.addEventListener("click", (event) => {
+    const button = event.target.closest('[role="tab"]');
+    if (button === null || !dom.sidebarTabs.contains(button)) return;
+    activateTab(button.id === "tab-recent" ? "recent" : "queue", {});
+  });
+
+  dom.sidebarTabs.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+
+    const current = event.target.closest('[role="tab"]');
+    if (current === null || !dom.sidebarTabs.contains(current)) return;
+
+    let tab = null;
+    switch (event.key) {
+      case "ArrowLeft":
+      case "ArrowRight":
+        tab = current.id === "tab-queue" ? "recent" : "queue";
+        break;
+      case "Home":
+        tab = "queue";
+        break;
+      case "End":
+        tab = "recent";
+        break;
+      default:
+        return;
+    }
+
+    event.preventDefault();
+    activateTab(tab, { focus: true });
+  });
+}
 
 export const state = {
   queueId: null,
@@ -524,12 +601,13 @@ function showQueueNotFound() {
 
   renderNav([]);
   dom.addForm.hidden = true;
+  dom.sidebarTabs.hidden = true;
+  dom.queuePanel.hidden = false;
+  dom.recentPanel.hidden = true;
   dom.queueList.replaceChildren();
   dom.queueEmpty.hidden = false;
   dom.recentList.replaceChildren();
   dom.recentEmpty.hidden = true;
-  const recentSection = dom.recentEmpty.closest("section");
-  if (recentSection) recentSection.hidden = true;
 
   hideConnBanner();
   dom.bannerAuth.hidden = true;
@@ -653,6 +731,7 @@ function queueIdFromPath() {
 }
 
 function boot() {
+  initSidebarTabs();
   I18N.apply(document);
   document.addEventListener("i18n:change", () => {
     renderLanguage();

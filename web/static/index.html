@@ -60,17 +60,24 @@
           <p id="add-msg" role="status" aria-live="polite"></p>
         </form>
 
-        <section class="sidebar-section" aria-labelledby="queue-heading">
-          <h2 id="queue-heading" data-i18n="queue.heading"></h2>
-          <ul id="queue-list"></ul>
-          <p id="queue-empty" data-i18n="queue.empty"></p>
-        </section>
-
-        <section class="sidebar-section" aria-labelledby="recent-heading">
-          <h2 id="recent-heading" data-i18n="queue.recent_heading"></h2>
-          <ul id="recent-list"></ul>
-          <p id="recent-empty" data-i18n="queue.recent_empty"></p>
-        </section>
+        <div class="sidebar-tabs-block">
+          <div id="sidebar-tabs" class="sidebar-tabs" role="tablist" data-i18n-label="queue.sidebar_aria">
+            <button type="button" role="tab" id="tab-queue" class="sidebar-tab"
+                    aria-controls="panel-queue" aria-selected="true" tabindex="0"
+                    data-i18n="queue.heading"></button>
+            <button type="button" role="tab" id="tab-recent" class="sidebar-tab"
+                    aria-controls="panel-recent" aria-selected="false" tabindex="-1"
+                    data-i18n="queue.recent_heading"></button>
+          </div>
+          <section class="sidebar-section" id="panel-queue" role="tabpanel" aria-labelledby="tab-queue">
+            <ul id="queue-list"></ul>
+            <p id="queue-empty" data-i18n="queue.empty"></p>
+          </section>
+          <section class="sidebar-section" id="panel-recent" role="tabpanel" aria-labelledby="tab-recent" hidden>
+            <ul id="recent-list"></ul>
+            <p id="recent-empty" data-i18n="queue.recent_empty"></p>
+          </section>
+        </div>
       </aside>
     </div>
   </main>
