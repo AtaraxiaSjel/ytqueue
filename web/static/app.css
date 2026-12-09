@@ -44,6 +44,7 @@
   --thumb-height: 36px;
   --thumb-radius: 6px;
   --gutter: clamp(20px, 4vw, 48px);
+  --page-pad-top: clamp(24px, 4vw, 40px);
   --max-width: 1400px;
 
   accent-color: var(--accent);
@@ -368,7 +369,7 @@ button {
   width: 100%;
   max-width: var(--max-width);
   margin-inline: auto;
-  padding: clamp(24px, 4vw, 40px) var(--gutter) 64px;
+  padding: var(--page-pad-top) var(--gutter) 64px;
 }
 
 .layout {
@@ -427,10 +428,10 @@ button {
 }
 
 /* Sticky only when the viewport still fits the player and the now block. */
-@media (min-width: 721px) and (min-height: 660px) {
+@media (min-width: 721px) and (min-height: 720px) {
   .player-column {
     position: sticky;
-    top: calc(var(--header-h) + clamp(8px, 1.6vh, 16px));
+    top: calc(var(--header-h) + var(--page-pad-top));
     align-self: start;
   }
 }
@@ -927,6 +928,7 @@ button {
   :root {
     --gutter: 16px;
     --header-h: 0px;
+    --page-pad-top: 20px;
   }
 
   /* The stacked layout needs the vertical space, so the header scrolls away. */

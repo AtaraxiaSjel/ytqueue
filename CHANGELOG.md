@@ -15,6 +15,8 @@ independently; each release ships one component unless stated otherwise.
 - The header stays pinned on desktop and now holds the language switch,
   reachable without scrolling to the page bottom.
 - The queue tabs use short labels that fit on one line in both languages.
+- The player no longer shifts upward on the first scroll; it is pinned from
+  the start of the page.
 
 ### [0.1.0] - 2026-12-09
 
