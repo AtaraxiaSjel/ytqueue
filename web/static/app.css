@@ -926,7 +926,12 @@ button {
 @media (max-width: 720px) {
   :root {
     --gutter: 16px;
-    --header-h: 93px;
+    --header-h: 0px;
+  }
+
+  /* The stacked layout needs the vertical space, so the header scrolls away. */
+  .site-header {
+    position: static;
   }
 
   .header-inner {
