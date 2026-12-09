@@ -43,6 +43,30 @@ in
       description = "The ytqueue package to run.";
     };
 
+    user = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = ''
+        User under which the service runs. The user must already exist; the
+        module does not create it.
+
+        When null (default), systemd allocates a dynamic user and group. Setting
+        this option, or {option}`group`, disables `DynamicUser`.
+      '';
+    };
+
+    group = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = ''
+        Group under which the service runs. The group must already exist; the
+        module does not create it.
+
+        Requires {option}`user`. When null while {option}`user` is set, the
+        user's primary group is used.
+      '';
+    };
+
     address = lib.mkOption {
       type = lib.types.str;
       default = "127.0.0.1";
@@ -94,6 +118,13 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = cfg.group == null || cfg.user != null;
+        message = "services.ytqueue.group requires services.ytqueue.user to be set, otherwise the service would run as root.";
+      }
+    ];
+
     systemd.services.ytqueue = {
       description = "ytqueue";
       wantedBy = [ "multi-user.target" ];
@@ -103,7 +134,7 @@ in
       serviceConfig = {
         ExecStart = utils.escapeSystemdExecArgs execArgs;
 
-        DynamicUser = true;
+        DynamicUser = cfg.user == null;
         StateDirectory = "ytqueue";
         Restart = "on-failure";
         UMask = "0077";
@@ -122,6 +153,12 @@ in
         RestrictNamespaces = true;
         LockPersonality = true;
         SystemCallArchitectures = "native";
+      }
+      // lib.optionalAttrs (cfg.user != null) {
+        User = cfg.user;
+      }
+      // lib.optionalAttrs (cfg.group != null) {
+        Group = cfg.group;
       }
       // lib.optionalAttrs (cfg.extTokenFile != null) {
         LoadCredential = [ "ext_token:${cfg.extTokenFile}" ];
