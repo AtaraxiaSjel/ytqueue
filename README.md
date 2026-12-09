@@ -2,11 +2,11 @@
 
 [![CI](https://github.com/AtaraxiaSjel/ytqueue/actions/workflows/ci.yml/badge.svg)](https://github.com/AtaraxiaSjel/ytqueue/actions/workflows/ci.yml)
 
-A small self-hosted watch-later queue for sharing YouTube links. Each queue has a pending
-list and a recent history; videos play in an embedded YouTube player and live
-updates arrive over SSE. Storage is a single SQLite file, the web UI is embedded
-in the Go binary, and a Firefox MV3 extension adds "send to queue" actions
-to YouTube pages.
+A small self-hosted watch-later queue for sharing YouTube links. Each queue
+has a pending list and a recent history; videos play in an embedded YouTube
+player and live updates arrive over SSE. Storage is a single SQLite file, the
+web UI is embedded in the Go binary, and a Firefox MV3 extension adds "send to
+queue" actions to YouTube pages.
 
 ## Requirements
 
@@ -22,11 +22,11 @@ nix develop
 go run ./cmd/ytqueue --queue sender:Sender --queue viewer:Viewer
 ```
 
-Open <http://127.0.0.1:8080/q/sender>. `/` redirects to the first configured queue.
-The database is created at `./ytqueue.db` in the current directory.
+Open <http://127.0.0.1:8080/q/sender>. `/` redirects to the first configured
+queue. The database is created at `./ytqueue.db` in the current directory.
 
-Without `--queue` flags the server starts with the default queues `sender` ("Sender")
-and `viewer` ("Viewer").
+Without `--queue` flags the server starts with the default queues `sender`
+("Sender") and `viewer` ("Viewer").
 
 ## Build and run
 
@@ -60,7 +60,6 @@ nix develop -c env CGO_ENABLED=0 go build ./cmd/ytqueue
   newline is ignored). The file takes precedence when both are present. Without
   either, `/api/ext/*` is unauthenticated, so keep it behind the deployment
   boundary.
-- Queue rules are summarized above.
 
 ## Firefox extension
 
@@ -123,8 +122,6 @@ nix fmt -- --ci
 ```
 
 The same commands run in CI (`.github/workflows/ci.yml`).
-
-
 
 ## License
 
