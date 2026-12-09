@@ -30,6 +30,7 @@
   --header-fg: #f4eee8;
   --header-muted: #b3a8a0;
   --header-line: rgba(255, 255, 255, 0.12);
+  --header-h: 65px;
   --signal: #e0b25e;
 
   --warn-bg: #f6ead2;
@@ -152,6 +153,9 @@ button {
 /* Header */
 
 .site-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
   border-bottom: 1px solid var(--header-line);
   background: var(--header-bg);
   color: var(--header-fg);
@@ -267,11 +271,17 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-left: auto;
   color: var(--header-muted);
   font-size: 13px;
   line-height: 1.4;
   white-space: nowrap;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2vw, 20px);
+  margin-left: auto;
 }
 
 #conn-indicator::before {
@@ -368,20 +378,13 @@ button {
   align-items: start;
 }
 
-/* Footer language switch */
-
-.site-footer {
-  width: 100%;
-  max-width: var(--max-width);
-  margin-inline: auto;
-  padding: 0 var(--gutter) clamp(20px, 3vw, 32px);
-}
+/* Language switch */
 
 .lang-switch {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  color: var(--muted);
+  color: var(--header-muted);
   font-size: 12px;
   line-height: 1.4;
 }
@@ -400,16 +403,20 @@ button {
 }
 
 .lang-switch button:hover {
-  color: var(--fg);
+  color: var(--header-fg);
+}
+
+.lang-switch button:focus-visible {
+  outline-color: var(--header-fg);
 }
 
 .lang-switch button[aria-pressed="true"] {
-  border-color: var(--border);
-  color: var(--accent-text);
+  border-color: var(--header-line);
+  color: var(--header-fg);
 }
 
 .lang-switch-sep {
-  color: var(--border);
+  color: var(--header-line);
   user-select: none;
 }
 
@@ -423,7 +430,7 @@ button {
 @media (min-width: 721px) and (min-height: 660px) {
   .player-column {
     position: sticky;
-    top: clamp(12px, 3vh, 28px);
+    top: calc(var(--header-h) + clamp(8px, 1.6vh, 16px));
     align-self: start;
   }
 }
@@ -728,7 +735,7 @@ button {
 
 .sidebar-tabs {
   position: sticky;
-  top: 0;
+  top: var(--header-h);
   z-index: 1;
   display: flex;
   border-bottom: 1px solid var(--border);
@@ -919,6 +926,7 @@ button {
 @media (max-width: 720px) {
   :root {
     --gutter: 16px;
+    --header-h: 93px;
   }
 
   .header-inner {
@@ -962,6 +970,16 @@ button {
   .layout {
     grid-template-columns: 1fr;
     gap: 28px;
+  }
+}
+
+@media (max-width: 360px) {
+  .header-inner {
+    column-gap: 8px;
+  }
+
+  .header-right {
+    gap: 8px;
   }
 }
 

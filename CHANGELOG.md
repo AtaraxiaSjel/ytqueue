@@ -12,6 +12,8 @@ independently; each release ships one component unless stated otherwise.
 - The player stays in view while a long queue scrolls on desktop.
 - The sidebar shows queue and history as tabs, keeps the tab bar in view
   while the list scrolls, and remembers the active tab.
+- The header stays pinned and now holds the language switch, so it is
+  reachable from anywhere on the page.
 
 ### [0.1.0] - 2026-12-09
 

@@ -25,7 +25,14 @@
         <span class="brand-name">ytqueue</span>
       </a>
       <nav id="queue-nav" data-i18n-label="queue.nav_aria"></nav>
-      <span id="conn-indicator" data-state="pending" data-i18n="app.connection.pending"></span>
+      <div class="header-right">
+        <div class="lang-switch" role="group" data-i18n-label="app.language_aria">
+          <button type="button" data-lang="ru" aria-pressed="false">RU</button>
+          <span class="lang-switch-sep" aria-hidden="true">|</span>
+          <button type="button" data-lang="en" aria-pressed="false">EN</button>
+        </div>
+        <span id="conn-indicator" data-state="pending" data-i18n="app.connection.pending"></span>
+      </div>
     </div>
   </header>
 
@@ -82,12 +89,5 @@
     </div>
   </main>
 
-  <footer class="site-footer">
-    <div class="lang-switch" role="group" data-i18n-label="app.language_aria">
-      <button type="button" data-lang="ru" aria-pressed="false">RU</button>
-      <span class="lang-switch-sep" aria-hidden="true">|</span>
-      <button type="button" data-lang="en" aria-pressed="false">EN</button>
-    </div>
-  </footer>
 </body>
 </html>
