@@ -68,7 +68,7 @@ nix develop -c web-ext lint --source-dir extension
 nix develop -c web-ext build --source-dir extension --artifacts-dir dist --overwrite-dest
 ```
 
-The build produces `dist/youtube_queue-0.1.0.zip`. To try the extension without
+The build produces `dist/youtube_queue-1.0.0.zip`. To try the extension without
 signing it, open `about:debugging#/runtime/this-firefox`, choose
 "Load Temporary Add-on…", and select `extension/manifest.json`. Temporary
 add-ons are removed when the browser restarts.

@@ -7,6 +7,11 @@ independently; each release ships one component unless stated otherwise.
 
 ### [Unreleased]
 
+### [1.0.0] - 2026-12-09
+
+First stable release. The HTTP API, database schema, and configuration
+contract are covered by the 1.x compatibility promise.
+
 #### Changed
 
 - The player stays in view while a long queue scrolls on desktop.
@@ -31,6 +36,10 @@ independently; each release ships one component unless stated otherwise.
 ## Extension
 
 ### [Unreleased]
+
+### [1.0.0] - 2026-12-09
+
+First stable release. No functional changes since 0.1.0.
 
 ### [0.1.0] - 2026-12-09
 

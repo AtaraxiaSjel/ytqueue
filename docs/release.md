@@ -12,6 +12,9 @@ has its own SemVer version and its own Git tag.
 - A server major bump means a breaking change to the HTTP API, the database
   schema, or the configuration contract. When the extension adopts a new
   incompatible API, it gets its own major bump.
+- Within `1.x`, the server keeps the HTTP API, the database schema, and the
+  configuration contract backward compatible. Breaking changes wait for
+  `2.0.0`.
 - Record tested server/extension pairs in the compatibility table below.
 - Browsers are release targets, not separate products: one extension version
   ships `ytqueue-firefox-X.Y.Z.xpi` and, when supported, a Chrome build from
@@ -21,7 +24,7 @@ has its own SemVer version and its own Git tag.
 
 | Server | Extension |
 | --- | --- |
-| 0.1.x | 0.1.x |
+| 1.0.x | 1.0.x |
 
 ## Before a release
 

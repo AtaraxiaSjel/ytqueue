@@ -25,7 +25,7 @@ type OEmbed struct {
 const (
 	oEmbedTimeout   = 5 * time.Second
 	oEmbedBodyLimit = 1 << 20
-	userAgent       = "Mozilla/5.0 (compatible; ytqueue/0.1)"
+	userAgent       = "Mozilla/5.0 (compatible; ytqueue/1.0)"
 )
 
 // FetchOEmbed fetches title, author, and thumbnail for a parsed video

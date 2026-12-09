@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YouTube Queue",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Send YouTube videos to a self-hosted queue.",
   "browser_specific_settings": {
     "gecko": {
