@@ -1,3 +1,4 @@
+# Publishing runs on an ext-v* tag push; workflow_dispatch builds an unsigned package.
 name: Release extension
 
 on:

@@ -1,3 +1,4 @@
+# Publishing runs on a v* tag push; workflow_dispatch is a build-only dry run.
 name: Release server
 
 on:
